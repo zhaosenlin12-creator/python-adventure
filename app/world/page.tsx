@@ -1,13 +1,14 @@
 "use client";
 
 // 版本号 - 用于验证部署是否成功
-const BUILD_VERSION = "v20261003-collision-deploy-r2";
+const BUILD_VERSION = "v20261031-gravity-fallout-r1";
 const DEBUG = process.env.NODE_ENV === 'development';
 const debugLog = DEBUG ? console.log.bind(console) : () => {};
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamicImport from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import { BACKEND_PORT } from '@/lib/config/api';
 
 const PhaserGame = dynamicImport(() => import('@/components/world/PhaserGame'), {
     ssr: false,
@@ -96,6 +97,24 @@ export default function WorldPage() {
     // 新 PVP 三轮制系统
     const [showNewPvp, setShowNewPvp] = useState(false);
     const [showBattleRoyale, setShowBattleRoyale] = useState(false);
+
+    // 通缉令玩法窗口
+    const [showWanted, setShowWanted] = useState(false);
+    const [wantedImmersive, setWantedImmersive] = useState(false); // 闯关中：iframe 全屏沉浸，隐藏弹窗标题栏
+    useEffect(() => {
+        const onMsg = (e: MessageEvent) => {
+            if (e.data && e.data.type === 'wanted-chase') {
+                setWantedImmersive(!!e.data.on);
+            }
+            if (e.data && e.data.type === 'wanted-close') {
+                setShowWanted(false);
+                setWantedImmersive(false);
+                window.dispatchEvent(new Event('modal-closed'));
+            }
+        };
+        window.addEventListener('message', onMsg);
+        return () => window.removeEventListener('message', onMsg);
+    }, []);
     
     // 结果弹窗状态
     const [showResultModal, setShowResultModal] = useState(false);
@@ -109,6 +128,9 @@ export default function WorldPage() {
     
     // 🔥 创意工坊加载状态
     const [isLoadingEditor, setIsLoadingEditor] = useState(false);
+
+    // 🔥 3D 打字闯关加载状态（从开放世界的站点跳过去时用）
+    const [isLoadingTyping3d, setIsLoadingTyping3d] = useState(false);
 
     const { unlockSkill, level: userLevel } = useGameStore();
     const { user, token, isAuthenticated } = useAuthStore();
@@ -140,8 +162,8 @@ export default function WorldPage() {
         if (isProduction) {
             return `${protocol}//${host}`;
         }
-        // 开发环境直接访问后端端口
-        return `${protocol}//${host}:8000`;
+        // 开发环境直接访问后端端口（端口跟 .env.local 的 NEXT_PUBLIC_API_PORT 走）
+        return `${protocol}//${host}:${BACKEND_PORT}`;
     }, []);
 
     // 更新玩家位置到后端 - 使用 useCallback 避免重复创建
@@ -344,6 +366,26 @@ export default function WorldPage() {
                     setTimeout(() => {
                         router.push('/editor');
                     }, 100);
+                    break;
+                case 'tomb':
+                    // 古墓剧本杀 - 与首页入口一致，跳转到 3D 沉浸推理页
+                    debugLog('[WorldPage] 进入古墓剧本杀...');
+                    musicManager.stop();
+                    router.push('/tomb');
+                    break;
+                case 'typing3d':
+                    // 3D 打字闯关 - 岛上的传送门，跳到网页版 3D 场景
+                    debugLog('[WorldPage] 进入 3D 打字闯关...');
+                    setIsLoadingTyping3d(true);
+                    setTimeout(() => {
+                        // from=world：让 3D 页面知道是从岛里进来的，返回时回岛里
+                        router.push('/typing-3d?from=world');
+                    }, 100);
+                    break;
+                case 'wanted':
+                    // 通缉令 - 在大世界内以窗口形式打开玩法
+                    debugLog('[WorldPage] 打开通缉令窗口...');
+                    setShowWanted(true);
                     break;
             }
         };
@@ -567,6 +609,18 @@ export default function WorldPage() {
                 </div>
             )}
             
+            {/* 🔥 3D 打字闯关加载提示 */}
+            {isLoadingTyping3d && (
+                <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center">
+                    <div className="text-6xl mb-4 animate-bounce">⌨️</div>
+                    <div className="text-teal-300 font-pixel text-2xl mb-2">正在进入 3D 打字闯关...</div>
+                    <div className="text-gray-400 text-sm">加载 3D 场景资源中，请稍候</div>
+                    <div className="mt-4 w-48 h-2 bg-gray-700 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-teal-400 to-cyan-500 animate-pulse rounded-full" style={{ width: '60%' }} />
+                    </div>
+                </div>
+            )}
+
             {/* Phaser游戏场景 */}
             {!showPlatformGame && !showPvPBattle && (
                 <MobileGameWrapper showController={true}>
@@ -700,8 +754,46 @@ export default function WorldPage() {
                 />
             )}
 
+            {/* 通缉令玩法窗口（大世界内悬浮窗；闯关中全屏沉浸铺满页面） */}
+            {showWanted && (
+                <div className={`fixed inset-0 z-[120] flex bg-slate-950/88 backdrop-blur-sm ${wantedImmersive ? 'items-stretch p-0' : 'items-center justify-center p-2 sm:p-4'}`}>
+                    <div className={`flex flex-col overflow-hidden bg-slate-900/92 ${wantedImmersive ? 'h-full w-full rounded-none border-0' : 'h-[94vh] w-full max-w-5xl rounded-[28px] border border-cyan-300/15 shadow-[0_24px_70px_rgba(2,6,23,0.52)]'}`}>
+                        {!wantedImmersive && (
+                            <div className="flex items-center justify-between border-b border-cyan-300/15 bg-gradient-to-r from-slate-950/95 via-[#172554] to-slate-950/95 px-4 py-2.5">
+                                <span className="flex items-center gap-2 text-sm font-bold tracking-widest text-cyan-200 sm:text-base">
+                                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />
+                                    通缉令 · 悬赏公告
+                                </span>
+                                <button
+                                    onClick={() => { setShowWanted(false); setWantedImmersive(false); window.dispatchEvent(new Event('modal-closed')); }}
+                                    className="rounded-lg border border-cyan-300/25 bg-slate-800/70 px-3 py-1 text-sm font-bold text-cyan-100 hover:bg-slate-700/80"
+                                    aria-label="关闭通缉令窗口"
+                                >
+                                    关闭
+                                </button>
+                            </div>
+                        )}
+                        <iframe
+                            src="/wanted.html?v=27"
+                            title="通缉令玩法"
+                            className={`w-full border-0 bg-[#1a1b26] ${wantedImmersive ? 'h-full flex-1' : 'flex-1'}`}
+                        />
+                    </div>
+                </div>
+            )}
+
             {/* 底部备案信息 */}
             <Footer />
+
+            {/* 通缉令入口按钮 */}
+            <button
+                onClick={() => { setShowWanted(true); window.dispatchEvent(new Event('modal-opened')); }}
+                className="fixed right-3 top-16 z-[90] flex items-center gap-2 rounded-full border border-cyan-300/30 bg-slate-900/85 px-4 py-2.5 text-sm font-bold text-cyan-100 shadow-[0_8px_24px_rgba(2,6,23,0.5)] backdrop-blur-sm hover:border-cyan-300/60 hover:bg-slate-800/90 sm:text-base"
+                aria-label="打开通缉令玩法"
+            >
+                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+                通缉令
+            </button>
         </div>
         </OrientationLock>
     );

@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Lock, RefreshCcw, Sparkles, User } from 'lucide-react';
 
 import { useAuthStore } from '@/store/authStore';
+import BackendStartHint from './BackendStartHint';
 
 interface LoginFormProps {
   onSwitchToRegister: () => void;
@@ -14,7 +15,7 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showResetPanel, setShowResetPanel] = useState(false);
-  const { login, isLoading, error, clearError } = useAuthStore();
+  const { login, isLoading, error, errorKind, clearError } = useAuthStore();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,13 +53,21 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
           </motion.div>
         )}
 
+        {errorKind === 'network' && (
+          <div className="mb-4">
+            <BackendStartHint />
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-2 block text-sm font-pixel text-blue-400">
+            <label htmlFor="login-username" className="mb-2 block text-sm font-pixel text-blue-400">
               <User className="mr-2 inline h-4 w-4" />
               用户名
             </label>
             <input
+              id="login-username"
+              name="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -70,11 +79,13 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-pixel text-blue-400">
+            <label htmlFor="login-password" className="mb-2 block text-sm font-pixel text-blue-400">
               <Lock className="mr-2 inline h-4 w-4" />
               密码
             </label>
             <input
+              id="login-password"
+              name="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

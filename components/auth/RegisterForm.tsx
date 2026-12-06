@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Lock, Mail, User } from 'lucide-react';
 
 import { useAuthStore } from '@/store/authStore';
+import BackendStartHint from './BackendStartHint';
 
 interface RegisterFormProps {
   onSwitchToLogin: () => void;
@@ -16,12 +17,27 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [localError, setLocalError] = useState('');
-  const { register, isLoading, error, clearError } = useAuthStore();
+  const { register, isLoading, error, errorKind, clearError } = useAuthStore();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
     setLocalError('');
+
+    const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedUsername) {
+      setLocalError('请输入用户名。');
+      return;
+    }
+
+    // 邮箱是选填：填了就校验格式（域名必须带顶级域，如 xxx.com），
+    // 不填则交给后端生成占位邮箱，省得小朋友还要 parents 邮箱才能注册。
+    if (trimmedEmail && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(trimmedEmail)) {
+        setLocalError('邮箱格式不正确，示例：name@example.com');
+        return;
+    }
 
     if (password !== confirmPassword) {
       setLocalError('两次输入的密码不一致。');
@@ -34,7 +50,7 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
     }
 
     try {
-      await register(username, email, password);
+        await register(trimmedUsername, password, trimmedEmail || undefined);
     } catch {
       // store handles request errors
     }
@@ -67,6 +83,12 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
           </motion.div>
         )}
 
+        {!localError && errorKind === 'network' && (
+          <div className="mb-3">
+            <BackendStartHint />
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-2 block text-sm font-pixel text-blue-400">
@@ -74,6 +96,8 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               用户名
             </label>
             <input
+              id="register-username"
+              name="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -90,12 +114,13 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               邮箱
             </label>
             <input
+              id="register-email"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg border-2 border-slate-600 bg-slate-700 px-4 py-3 text-white transition-colors focus:border-blue-400 focus:outline-none"
-              placeholder="输入邮箱"
-              required
+                placeholder="输入邮箱（选填）"
               disabled={isLoading}
             />
           </div>
@@ -106,6 +131,8 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               密码
             </label>
             <input
+              id="register-password"
+              name="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -122,6 +149,8 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               确认密码
             </label>
             <input
+              id="register-confirm-password"
+              name="confirmPassword"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
