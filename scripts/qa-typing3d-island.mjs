@@ -125,6 +125,46 @@ async function main() {
     await page.waitForURL(/\/world/, { timeout: 20_000 });
     check("点返回键回到开放世界", page.url().includes("/world"), page.url());
 
+    // 岛上还有「3D 编程迷宫」站点：按 E 进迷宫，返回键也要回岛里
+    await page.waitForFunction(
+        () => {
+            const scene = window.__worldPhaserGame?.scene?.getScene("MainScene");
+            return Array.isArray(scene?.stations) && scene.stations.some((item) => item.id === "maze3d");
+        },
+        null,
+        { timeout: 60_000 },
+    );
+    const mazeStation = await page.evaluate(() => {
+        const scene = window.__worldPhaserGame?.scene?.getScene("MainScene");
+        const found = (scene?.stations || []).find((item) => item.id === "maze3d");
+        return found ? { id: found.id, x: found.x, y: found.y, title: found.title } : null;
+    });
+    check("开放世界里出现了「3D 编程迷宫」站点", Boolean(mazeStation), mazeStation ? `${mazeStation.title} @ x=${mazeStation.x}` : "没找到");
+
+    if (mazeStation) {
+        await page.evaluate((target) => {
+            const scene = window.__worldPhaserGame?.scene?.getScene("MainScene");
+            scene?.player?.setPosition(target.x, target.y);
+            scene?.player?.setVelocity(0, 0);
+        }, mazeStation);
+        await page.waitForTimeout(700);
+        const mazePrompt = await page.evaluate(() => {
+            const scene = window.__worldPhaserGame?.scene?.getScene("MainScene");
+            return scene?.interactionPrompt?.text || "";
+        });
+        check("靠近迷宫站点出现交互提示", mazePrompt.includes("3D 编程迷宫"), mazePrompt || "没有提示");
+
+        await page.keyboard.press("e");
+        await page.waitForURL(/\/maze3d/, { timeout: 20_000 });
+        check("按 E 之后跳到 3D 编程迷宫", page.url().includes("/maze3d"), page.url());
+        check("记住了是从岛里进来的", page.url().includes("from=world"), page.url());
+
+        await page.waitForSelector('[data-testid="maze-difficulty-easy"]', { timeout: 60_000 });
+        await page.click('[data-testid="maze-back-to-lobby"]');
+        await page.waitForURL(/\/world/, { timeout: 20_000 });
+        check("迷宫的返回键回到开放世界", page.url().includes("/world"), page.url());
+    }
+
     check("控制台没有报错", consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "));
 
     await browser.close();

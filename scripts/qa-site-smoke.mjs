@@ -108,18 +108,6 @@ async function main() {
         await overflowToggle.click();
         await page.waitForTimeout(500);
     }
-    const aquaparkEntry = await page.evaluate(
-        () =>
-            document.querySelectorAll(
-                '[data-testid="aquapark-button"], [data-testid="aquapark-button-overflow"]',
-            ).length,
-    );
-    record("home has aquapark entry", aquaparkEntry > 0, `顶栏里找到 ${aquaparkEntry} 个`);
-
-    const apText = await visit(page, "/aquapark", 2500);
-    await shot(page, "02-aquapark");
-    record("aquapark page renders", apText.length > 10, apText.slice(0, 200));
-
     const t3Text = await visit(page, "/typing-3d", 3000);
     await shot(page, "03-typing3d");
     record("typing-3d page renders", t3Text.length > 10, t3Text.slice(0, 150));

@@ -64,6 +64,7 @@ import {
   type CodeResearchTutorialStepStatus,
 } from "@/lib/codeResearch";
 import type { LearningAssistantContext } from "@/types/learningAssistant";
+import GameLoading from "@/components/ui/GameLoading";
 import "./code-research.css";
 
 type Screen = "chapters" | "map" | "level";
@@ -4822,7 +4823,7 @@ export default function CodeResearchPage() {
   };
 
   if (!mounted) {
-    return <div className="cr-loading">加载编程挑战...</div>;
+    return <GameLoading />;
   }
 
   if (!isAuthenticated) {

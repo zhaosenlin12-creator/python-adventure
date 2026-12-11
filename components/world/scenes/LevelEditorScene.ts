@@ -193,6 +193,8 @@ export class LevelEditorScene extends Phaser.Scene {
 
   // Store 订阅
   private unsubscribe: (() => void) | null = null;
+  /** shutdown 和 destroy 都会进来，避免同一轮清理跑两遍 */
+  private teardownDone = false;
 
   // 视口裁剪优化 - Requirements: 2.2, 2.3
   private lastCullingUpdate: number = 0;
@@ -235,6 +237,8 @@ export class LevelEditorScene extends Phaser.Scene {
   create() {
     debugLog('[LevelEditorScene] create called');
     debugLog('[LevelEditorScene] Map size:', this.mapWidth, 'x', this.mapHeight);
+    // scene.restart() 会复用同一个实例，重新进场时要把清理标记复位
+    this.teardownDone = false;
 
     // 设置世界边界
     this.physics.world.setBounds(0, 0, this.mapWidth, this.mapHeight);
@@ -259,6 +263,13 @@ export class LevelEditorScene extends Phaser.Scene {
 
     // 订阅store变化
     this.subscribeToStore();
+
+    // Phaser 不会自动调用 Scene 上的 shutdown()，必须自己挂到生命周期事件上。
+    // 不挂的话 scene.stop() / game.destroy() 之后订阅还活着，
+    // 僵尸回调会在下一次 exitTestMode() 里操作已经销毁的 displayList 并抛 TypeError，
+    // 把「退出测试」整条流程打断，表现就是第二轮卡在测试画面。
+    this.events.once('shutdown', this.shutdown, this);
+    this.events.once('destroy', this.shutdown, this);
 
     // 监听窗口事件
     this.setupWindowEvents();
@@ -291,6 +302,10 @@ export class LevelEditorScene extends Phaser.Scene {
   }
 
   shutdown() {
+    if (this.teardownDone) {
+      return;
+    }
+    this.teardownDone = true;
     debugLog('[LevelEditorScene] shutdown called');
 
     // 清理窗口事件监听器
@@ -307,12 +322,22 @@ export class LevelEditorScene extends Phaser.Scene {
 
     // 清理预览
     if (this.previewElement) {
-      this.previewElement.destroy();
+      try {
+        this.previewElement.destroy();
+      } catch {
+        // 场景已销毁时 Phaser 会先回收显示对象，这里忽略重复销毁
+      }
       this.previewElement = null;
     }
 
     // 清理网格分块
-    this.gridChunks.forEach(chunk => chunk.destroy());
+    this.gridChunks.forEach(chunk => {
+      try {
+        chunk.destroy();
+      } catch {
+        // 同上
+      }
+    });
     this.gridChunks.clear();
     this.visibleChunks.clear();
   }
@@ -945,6 +970,13 @@ export class LevelEditorScene extends Phaser.Scene {
   private subscribeToStore() {
     // 订阅store变化
     this.unsubscribe = useEditorStore.subscribe((state, prevState) => {
+      // 场景已经 stop / destroy 时 displayList 是 null，
+      // 这时候再去建标记会直接抛异常；订阅本身在 shutdown 里会退掉，
+      // 这里再兜一层，防止清理时序上有漏网的一次回调。
+      if (!this.sys || !this.sys.displayList || this.teardownDone) {
+        return;
+      }
+
       // 工具变化
       if (state.currentTool !== this.currentTool) {
         this.setTool(state.currentTool);
@@ -1617,7 +1649,7 @@ export class LevelEditorScene extends Phaser.Scene {
     color: number
   ): Phaser.GameObjects.Container | null {
     // 安全检查：确保场景已初始化
-    if (!this.add || !this.tweens) {
+    if (!this.add || !this.tweens || !this.sys?.displayList) {
       debugLog('[LevelEditorScene] Scene not ready, skipping createMarker');
       return null;
     }
@@ -1666,7 +1698,7 @@ export class LevelEditorScene extends Phaser.Scene {
   /** 创建终点标记 */
   private createGoalMarker(x: number, y: number) {
     // 安全检查：确保场景已初始化
-    if (!this.add || !this.tweens) {
+    if (!this.add || !this.tweens || !this.sys?.displayList) {
       debugLog('[LevelEditorScene] Scene not ready, skipping createGoalMarker');
       return;
     }

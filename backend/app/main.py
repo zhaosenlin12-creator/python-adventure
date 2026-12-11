@@ -23,7 +23,6 @@ from app.api.v1 import (
     decorations,
     food,
     interactions,
-    launcher,
     leaderboard,
     learning_assistant,
     pets,
@@ -296,7 +295,6 @@ app.include_router(learning_assistant.router, prefix="/api/v1/ai/learning-assist
 app.include_router(user_questions.router, prefix="/api/v1/user-questions", tags=["用户题库"])
 app.include_router(ai_questions.router, prefix="/api/v1/ai/questions", tags=["AI 出题"])
 app.include_router(typing.router, prefix="/api/typing", tags=["typing"])
-app.include_router(launcher.router, prefix="/api/v1/launcher", tags=["本地桌面版启动器"])
 
 
 @app.get("/")

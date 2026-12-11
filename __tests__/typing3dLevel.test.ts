@@ -59,19 +59,25 @@ describe("关卡生成", () => {
         expect(pillars(later)).toBeGreaterThan(pillars(first));
     });
 
-    it("配色按关卡轮换", () => {
+    it("配色按章节走：一章一色，章内不变", () => {
         expect(buildLevel(0, seed).theme).toEqual(LEVEL_THEMES[0]);
-        expect(buildLevel(4, seed).theme).toEqual(LEVEL_THEMES[0]);
-        expect(buildLevel(1, seed).theme).toEqual(LEVEL_THEMES[1]);
+        // 第 1~4 关同属第一章
+        expect(buildLevel(1, seed).theme).toEqual(buildLevel(3, seed).theme);
+        // 换章换色
+        expect(buildLevel(4, seed).theme).not.toEqual(buildLevel(0, seed).theme);
+        expect(buildLevel(20, seed).theme).not.toEqual(buildLevel(16, seed).theme);
     });
 
-    it("玩家和面板之间的距离足够走一段路", () => {
+    it("玩家和每块线索碑之间的距离都够走一段路", () => {
 
         for (let index = 0; index < 24; index += 1) {
             const layout = buildLevel(index, seed);
-            const panel = layout.panels[0];
-            const distance = Math.hypot(panel.x - layout.spawn.x, panel.z - layout.spawn.z);
-            expect(distance).toBeGreaterThan(8);
+            const clues = layout.panels.filter((panel) => panel.kind === "clue");
+            expect(clues.length).toBeGreaterThanOrEqual(1);
+            for (const panel of clues) {
+                const distance = Math.hypot(panel.x - layout.spawn.x, panel.z - layout.spawn.z);
+                expect(distance).toBeGreaterThan(8);
+            }
         }
     });
 
@@ -97,6 +103,71 @@ describe("关卡生成", () => {
             expect(layout.eggs.filter((egg) => egg.kind === "altar")).toHaveLength(1);
             expect(layout.boxes.filter((box) => box.kind === "bounce")).toHaveLength(1);
         }
+    });
+
+    it("每关都有线索碑、训练碑和解密台", () => {
+        for (let index = 0; index < 24; index += 1) {
+            const layout = buildLevel(index, seed);
+            const clues = layout.panels.filter((panel) => panel.kind === "clue");
+            const trains = layout.panels.filter((panel) => panel.kind === "train");
+            const decrypts = layout.panels.filter((panel) => panel.kind === "decrypt");
+            expect(trains).toHaveLength(1);
+            expect(decrypts).toHaveLength(1);
+            expect(clues.length).toBeGreaterThanOrEqual(1);
+            // 编号不能重复，线索的序号要连续
+            const ids = layout.panels.map((panel) => panel.id);
+            expect(new Set(ids).size).toBe(ids.length);
+            expect(clues.map((panel) => panel.clueIndex)).toEqual(
+                clues.map((_, order) => order),
+            );
+        }
+    });
+
+    it("线索碑互相离得够开，不会全挤在一起", () => {
+        for (let index = 0; index < 24; index += 1) {
+            const layout = buildLevel(index, seed);
+            const clues = layout.panels.filter((panel) => panel.kind === "clue");
+            for (let a = 0; a < clues.length; a += 1) {
+                for (let b = a + 1; b < clues.length; b += 1) {
+                    const gap = Math.hypot(clues[a].x - clues[b].x, clues[a].z - clues[b].z);
+                    expect(gap).toBeGreaterThan(6);
+                }
+            }
+        }
+    });
+
+    it("房间有家具，而且不挡着门口和出生点", () => {
+        for (let index = 0; index < 24; index += 1) {
+            const layout = buildLevel(index, seed);
+            expect(layout.props.length).toBeGreaterThan(4);
+            for (const prop of layout.props) {
+                expect(Math.abs(prop.x)).toBeLessThan(layout.width / 2 + 1);
+                expect(Math.abs(prop.z)).toBeLessThan(layout.depth / 2 + 1);
+                expect(
+                    Math.hypot(prop.x - layout.door.x, prop.z - layout.door.z),
+                ).toBeGreaterThan(4);
+            }
+        }
+    });
+
+    it("档案柱在房间中间附近，解密台挨着它", () => {
+        for (let index = 0; index < 24; index += 1) {
+            const layout = buildLevel(index, seed);
+            const decrypt = layout.panels.find((panel) => panel.kind === "decrypt");
+            expect(decrypt).toBeTruthy();
+            const gap = Math.hypot(
+                (decrypt as { x: number }).x - layout.archive.x,
+                (decrypt as { z: number }).z - layout.archive.z,
+            );
+            expect(gap).toBeLessThan(6);
+            expect(Math.abs(layout.archive.x)).toBeLessThan(layout.width / 2);
+            expect(Math.abs(layout.archive.z)).toBeLessThan(layout.depth / 2);
+        }
+    });
+
+    it("房间名跟着故事走", () => {
+        expect(buildLevel(0, seed).roomName).toBe("潮汐闸口");
+        expect(buildLevel(23, seed).roomName).toBe("核心");
     });
 
     it("跑酷塔是一级一级升上去的，每级都跳得上去", () => {

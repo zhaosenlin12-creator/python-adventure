@@ -18,8 +18,10 @@ export default function GlobalOverlayShell() {
   const codeResearchActive = pathname?.startsWith('/code-research') ?? false;
   // 3D 打字闯关是全屏游戏，聊天/宠物挂件会压在画面和弹层上
   const typing3DActive = pathname?.startsWith('/typing-3d') ?? false;
+  // 3D 编程迷宫同样是全屏第一人称，浮动挂件会挡住画面
+  const maze3DActive = pathname?.startsWith('/maze3d') ?? false;
   const hideFloatingOverlays =
-    battleRoyaleActive || petHomeActive || codeResearchActive || typing3DActive;
+    battleRoyaleActive || petHomeActive || codeResearchActive || typing3DActive || maze3DActive;
 
   if (codeResearchActive || typing3DActive) {
     return null;
@@ -27,16 +29,18 @@ export default function GlobalOverlayShell() {
 
   return (
     <>
-      {!battleRoyaleActive && <PetMainPanel />}
+      {!battleRoyaleActive && !maze3DActive && <PetMainPanel />}
 
       <div className={hideFloatingOverlays ? 'hidden' : ''}>
         <GlobalChat />
         <PetStatusToast />
         <InteractionEffectToast />
         <FoodRewardToast />
-        <CoinRewardToast />
-        <ErrorToast />
       </div>
+
+      {/* 奖励与错误提示始终可见：全屏 3D 里通关拿到金币也得有反馈 */}
+      <CoinRewardToast />
+      <ErrorToast />
     </>
   );
 }

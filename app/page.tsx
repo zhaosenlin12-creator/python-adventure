@@ -19,7 +19,7 @@ import { Level } from "@/lib/levels";
 import { getLearningChapter, getLearningCopy, type LearningSubjectId } from "@/lib/learningHub";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Trophy, LogOut, User, Volume2, VolumeX, Languages, Globe2, BrainCircuit, ExternalLink, Keyboard, Gamepad2, Mountain, Menu, Waves, ChevronDown, Footprints, X } from "lucide-react";
+import { Trophy, LogOut, User, Volume2, VolumeX, Languages, Globe2, BrainCircuit, ExternalLink, Keyboard, Gamepad2, Mountain, Menu, ChevronDown, Footprints, X, Compass } from "lucide-react";
 import Footer from "@/components/Footer";
 import CoinBalance from "@/components/ui/CoinBalance";
 import CoinHistory from "@/components/ui/CoinHistory";
@@ -33,7 +33,7 @@ const AI_RESEARCH_URL = "https://research.google/ai-quests/intl/en_us/quest/mark
 const ENGLISH_GAME_URL = "https://www.gamestolearnenglish.com/";
 const MICROSTUDIO_GAME_URL = "https://microstudio.dev/";
 const TYPING_URL = process.env.NEXT_PUBLIC_TYPING_URL || "/typing/index.html";
-const DINO_GAME_URL = "/dino/index.html";
+const DINO_GAME_URL = "/dino/index.html?v=15";
 
 /** 服务端渲染时没有 window，用 useEffect 兜底，避免 React 报警告。 */
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -239,6 +239,20 @@ export default function Home() {
         };
     }, [showDinoGame]);
 
+    // 恐龙岛内点“返回主游戏”时，通过 postMessage 关闭全屏窗口并恢复大厅音乐
+    useEffect(() => {
+        const onDinoMessage = (event: MessageEvent) => {
+            if (event.origin !== window.location.origin) return;
+            if (event.data && event.data.type === 'dino:exit') {
+                setShowDinoGame(false);
+                const { isMuted } = useSoundStore.getState();
+                if (!isMuted) musicManager.play();
+            }
+        };
+        window.addEventListener('message', onDinoMessage);
+        return () => window.removeEventListener('message', onDinoMessage);
+    }, []);
+
     // 🔒 验证中显示加载状态
     if (!mounted || isValidating) {
         return (
@@ -346,9 +360,10 @@ export default function Home() {
         router.push('/typing-3d');
     };
 
-    // 水乐园大乱斗是本地桌面游戏（Ursina），页面里再拉起窗口。
-    const handleOpenAquapark = () => {
-        router.push('/aquapark');
+    // 3D 编程迷宫：第一人称写 Python 走出迷宫，撞到陷阱门就答一道语法题。
+    const handleEnterMaze3D = () => {
+        musicManager.stop();
+        router.push('/maze3d');
     };
 
     // 🦖 恐龙大世界：在首页全屏弹窗中打开游戏（iframe 同源，支持鼠标锁定）
@@ -417,16 +432,6 @@ export default function Home() {
             onClick: handleOpen3DTyping,
         },
         {
-            id: 'aquapark',
-            testId: 'aquapark-button',
-            label: '水乐园大乱斗',
-            title: '玩水乐园大乱斗（Aquapark.io 复刻）',
-            Icon: Waves,
-            iconClassName: 'text-cyan-300',
-            buttonClassName: 'top-action-aquapark border-cyan-300/35 bg-cyan-500/12 text-cyan-100 shadow-cyan-500/10',
-            onClick: handleOpenAquapark,
-        },
-        {
             id: 'microstudio-game',
             testId: 'microstudio-game-button',
             label: 'microstudio game',
@@ -445,6 +450,16 @@ export default function Home() {
             iconClassName: 'text-emerald-300',
             buttonClassName: 'top-action-dino border-emerald-300/35 bg-emerald-500/12 text-emerald-100 shadow-emerald-500/10',
             onClick: handleOpenDinoGame,
+        },
+        {
+            id: 'maze3d',
+            testId: 'maze3d-button',
+            label: '3D 编程迷宫',
+            title: '进入 3D 编程迷宫 · 写 Python 走出迷宫',
+            Icon: Compass,
+            iconClassName: 'text-cyan-300',
+            buttonClassName: 'top-action-maze border-cyan-300/35 bg-cyan-500/12 text-cyan-100 shadow-cyan-500/10',
+            onClick: handleEnterMaze3D,
         },
     ] as const;
 
@@ -721,6 +736,30 @@ export default function Home() {
                         </div>
                     </div>
 
+                    {/* 🧭 3D 编程迷宫 - 第一人称写 Python 闯关 */}
+                    <div className="relative mb-4 sm:mb-8 overflow-hidden rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-[#0a1024] via-[#0d1b2e] to-[#0a0e27] p-5 sm:p-6 shadow-[0_18px_50px_rgba(8,15,30,0.4)]">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4">
+                                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-300/30 bg-cyan-400/10 text-cyan-200">
+                                    <Compass className="h-6 w-6" />
+                                </span>
+                                <div>
+                                    <h2 className="text-xl sm:text-2xl font-pixel text-cyan-100">3D 编程迷宫</h2>
+                                    <p className="text-xs sm:text-sm text-slate-300 mt-1">第一人称写 Python 走出迷宫：用 move()、turn_left() 转向，撞到陷阱门就答一道语法题，捡齐金币解锁出口。</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                data-testid="maze3d-entry-button"
+                                onClick={handleEnterMaze3D}
+                                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-5 py-2.5 text-cyan-100 shadow-lg shadow-cyan-900/20 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-cyan-400/25 hover:text-white active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+                            >
+                                <Compass className="h-4 w-4" />
+                                <span className="text-sm font-semibold">进入迷宫</span>
+                            </button>
+                        </div>
+                    </div>
+
                     {!selectedSubject ? (
                         <SubjectSelect
                             userLevel={userLevel}
@@ -840,7 +879,7 @@ export default function Home() {
                         </button>
                     </div>
                     <iframe
-                        src={DINO_GAME_URL + "?v=11"}
+                        src={DINO_GAME_URL}
                         title="恐龙大世界 · 黑爪偷猎队"
                         allow="pointer-lock; fullscreen; autoplay"
                         className="h-full w-full flex-1 border-0 bg-[#0D0E13]"

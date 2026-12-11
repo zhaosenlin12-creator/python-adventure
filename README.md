@@ -26,9 +26,9 @@
 | 🥊 **1v1 PvP** | 实时 1v1 编程对战，心跳 15s、60s 内最多 3 个房间 |
 | 🐾 **宠物系统** | 宠物养成、孵化、装饰、小屋交互、宠物聊天（DeepSeek 兜底） |
 | ⌨️ **打字训练** | 9 款独立打字游戏，课程进度落库，支持语音 TTS / 速度排行 |
-| 🏔️ **3D 打字闯关** | 网页版（three.js，浏览器直接玩）：探索 → 答题 → 开门 → 下一关，每天 24 关，中文可按拼音打；另附 Ursina 桌面版 |
+| 🏔️ **3D 打字闯关** | 网页版（three.js，浏览器直接玩）：深海研究站「回声站」里一间房一份档案，探索找线索 → 打字解码 → 按时间戳拼接 → 解密开门，每天 24 关，中文可按拼音打 |
+| 🧭 **3D 编程迷宫** | 网页版（three.js，第一人称）：写 `move()` / `turn_left()` 让探险家自己走迷宫，撞到陷阱门就答一道 Python 语法题，捡金币评三星，成绩回写站内 XP 与金币 |
 | 🧠 **代码研究** | AI 驱动的代码研究入口，配套战役化引导 |
-| 🌊 **水乐园大乱斗** | 复刻 Poki 的《Aquapark.io》：巨型水滑梯竞速、踩水柱腾空、空中俯冲撞飞对手，外加收集 / 抽卡环节；Ursina 桌面版，从站内一键拉起 |
 
 ### 🛠️ 创意工坊
 
@@ -113,14 +113,6 @@ python scripts\build_exe.py
 - `dist\PythonAdventureIsland\PythonAdventureIsland.exe`（约 258 MB）
 - `dist\PythonAdventureIsland-win-x64.zip`（分发用）
 
-两个 Ursina 桌面游戏（3D 打字闯关 / 水乐园大乱斗）要**单独**打包 —— 主程序里没有
-ursina / panda3d，各自打一份后才会自动拷进主程序目录：
-
-```powershell
-python scripts\build_game3d_exe.py    # dist\Game3DTyping\Game3DTyping.exe
-python scripts\build_aquapark_exe.py   # dist\AquaparkIO\AquaparkIO.exe
-```
-
 技术路线：Next.js 静态导出（`output: export`）+ FastAPI 直接托管前端，
 再用 PyInstaller 打成一个目录版 exe（onedir，秒级启动；onefile 要解压
 8000 多个资源文件，太慢）。
@@ -176,11 +168,15 @@ npm run dev
 
 ### 🏔️ 3D 打字闯关
 
-在浏览器里直接玩的 3D 打字闯关，玩法参考 Poki 的《The Pillar》：
-探索 → 答题 → 开门 → 进入下一关。
+在浏览器里直接玩的 3D 打字闯关。故事设定在失联的深海研究站「回声站」，
+玩家是派来的档案员：**一间房 = 一份待解档案**，玩法是
+探索房间找线索碑 → 打字解码残句 → 残句归档到中央档案柱 → 去解密台按时间戳
+把残句拼起来 → 解密成功、剧情推进、出口门开启 → 进入下一间房。
 
-* **网页版（推荐）**：Next.js + three.js，浏览器直接玩，成绩存在本地
-* **桌面版（附加）**：`game3d/` 里的 Ursina 独立程序，纯本地离线，游戏内可一键启动
+一共 **6 章 × 4 关 = 24 关**，一章一个区域（外环回廊 / 孢子苗圃 / 潮汐机房 /
+观星穹顶 / 封存档案库 / 回声核心），每间房的房间名、家具、配色都不一样。
+
+* **网页版**：Next.js + three.js，浏览器直接玩，成绩存在本地
 
 #### 网页版
 
@@ -200,23 +196,47 @@ http://localhost:3000/typing-3d
 | 选出生点 | 点地面光环 / `1`~`4` 键 | 点底部列表 |
 | 移动 | `W` `A` `S` `D` / 方向键 | 左下角虚拟摇杆 |
 | 转视角 | 按住鼠标拖动 | 拖动屏幕 |
-| 答题 | 走到发光面板按 `E` | 点「打开打字面板」 |
+| 解码线索 | 走到线索碑按 `E` | 点「开始解码」 |
 | 提交 / 取消 | `Enter` / `Esc` | 点按钮 |
-| 切换第一 / 第三人称 | `V` | 点「视角」按钮 |
+| 切换第一 / 第三人称 | `V` | 点左上角人物图标 |
 | 疾跑 | `Shift` | — |
 
+* **一间房一份任务**：线索碑数量从第 1 关的 1 块递增到后期的 4 块，
+  房间也越往后越大——后期「找线索」本身就成了任务
+* **线索要拼，不能只答**：每块线索碑上是一段带时间戳的残句，敲出来会归档到
+  房间中央的档案柱（柱子上每归档一条亮一盏灯）；线索齐了中央解密台亮起，
+  台面上是**打乱顺序**的残句，得按时间戳从早到晚敲才对
+* **有剧情**：解密成功弹一段档案记录，24 关连成一条「回声站失联」的故事线
+* **任务指引标**：当前目标上方有穿墙可见的信标，走近了自动缩小，
+  不用满屋乱找线索碑
+* **画面有纵深**：房间带天花板、灯带和柔和光柱；主角是穿靛蓝潜水服的档案员，
+  头盔上有工作灯会照亮前方，背上是气瓶和工具板
+* **第三人称镜头压低拉近**：镜头贴着人物背后一点点，
+  视线接近平视（不是俯视地图），贴墙时自动抬高避让，不会糊在墙里
+* **房间越往后越满**：后期房间会往屋里加矮家具，房间中间不再是空地
+* **训练碑**：房间里还有一块可选的练习碑，做每日题库的打字训练，
+  做对给分给星，不做也能通关
+* **线索板**：右上角可展开已归档的残句，随时回看
 * **题库来自站点自己的课程缓存**（3000+ 份离线课程），中文句段自带拼音，
   电脑没装中文输入法也能按拼音打；左上角可随时切换「打拼音 / 打汉字」
 * **拼音怎么打都行**：带声调的 `wèi nán cháo`、不带声调的 `wei nan chao`、
   用 `v` 代替 `ü`（`lǜ` 写成 `lv` 也算对）、全大写、多打空格 —— 都能判对
+* **每关都有知识点**：代码题会认出里面的 Python 关键字（`def` / `for` / `if` …），
+  中文英文符号题给的是打字技能提示；知识点会印在 3D 面板和打字窗口上
+* **连击加分**：连对 3 关涨一档倍率（最高 3 倍），答对时屏幕上方闪一下连击提示
+* **每关评星级**：一次没错且 20 秒内敲完 = 三星，结算页看总星数
+* **错题本**：打错的题自动进错题本，结算页可以一键「重练错题」
+* **知识点掌握度**：每个知识点的练习次数、正确率、连续答对次数都记在浏览器本地，
+  跨局跨天都在。结算页按「最该补的排最前」列出掌握度，
+  一键「练薄弱点 N」只挑薄弱知识点的题定向重练
+* **开场总览**：一进游戏就能看到练过几个知识点、各档（生疏 / 入门 / 熟练 / 精通）各多少
 * **手机上软键盘弹起来也不慌**：打字面板跟着 `visualViewport` 自动上移，
   输入框和「提交」按钮不会被键盘挡住
 * **成绩会存下来**：成绩写进浏览器的 `lexiang.typing.history`（打字训练中心的游戏卡片
   会显示最好成绩），同时提交到服务端 `mode=3d-typing`（换台设备也看得见）；
   开场卡片会列出排行榜前三（每分钟字符数 + 正确率）
 * 每天按系统日期 `YYYYMMDD` 作种子抽 **24 关**，当天固定、跨天自动换新、当天不重复
-* 题目分「短 / 中 / 长」三档，逐关变难；关卡房间也越往后柱子越多
-* 顶栏常驻显示「第 N / 24 关」、用时、正确率、连击；全部走完后出结算
+* 顶栏常驻显示「第 N / 24 关」、房间名、用时、分数；全部走完后出结算
 * 首页顶栏、打字训练中心的游戏列表都能进
 * 开局先选出生点：房间四边摆 4 个带名字的地面光环（南墙西段 / 南墙东段 / 西墙南段 / 东墙南段），
   点光环或按 `1`~`4` 键选中，再点「确认出发」才进入第 1 关；出生点不同，走向面板的路线也不同
@@ -233,7 +253,13 @@ python scripts\build_typing3d_bank.py   # 生成 public/typing/data/typing3d-ban
 | --- | --- |
 | 主界面「3D 打字闯关」按钮 | `app/page.tsx::handleOpen3DTyping()` → `router.push("/typing-3d")` |
 | 每天的题目（当天固定、跨天换新） | `lib/typing3d/bank.ts::selectDailyQuestions()`，种子是 `dateKeyFor()` 的 `YYYYMMDD` |
+| 章节 / 房间名 / 线索残句 / 剧情 | `lib/typing3d/story.ts`（6 章 × 4 关，`cluesForLevel()` / `beatForLevel()`） |
+| 任务模型（探索 → 归档 → 解密 → 开门） | `lib/typing3d/mission.ts`（纯函数：`createMission` / `archiveClue` / `checkDecryptStep` / `missionObjective`） |
 | 3D 房间 / 墙 / 门 / 柱子 / 答题面板 | `lib/typing3d/level.ts::buildLevel()`（纯数据，不碰 three.js） |
+| 家具、档案柱、解密台、门后走廊 | `engine.ts` 的 `buildProps()` / `buildArchive()` / `buildPanel()` / `buildCorridor()` |
+| 大房间往屋里补散置杂物 | `lib/typing3d/level.ts::buildLevel()` 里的杂物循环（房间越大越多） |
+| 天花板、灯槽、柔光柱、暗角 | `engine.ts::buildCeiling()` + `Typing3DGame.tsx` 里的径向渐变遮罩 |
+| 任务指引标（穿墙可见的目标信标） | `engine.ts::buildWaypoint()` / `setWaypoint()`；目标由 `Typing3DGame.tsx` 的 effect 推送 |
 | 答题面板（发光材质、带「打字」字样、微微上下浮动） | `components/typing3d/engine.ts::buildPanel()`；面板上的「打字」角标画在 `paintPanelTexture()` 里，上下浮动在 `updateAnimations()` 里改 `panelFloat.position.y` |
 | 雾效 + 暖色灯光 + 远处可见的光柱 | `engine.ts::loadLevel()` 里的 `THREE.Fog`；火盆暖光在 `buildBraziers()`，面板上方的光柱在 `buildPanel()` 的 `beacon` |
 | 四个出生点（名字 + 地面光环） | `lib/typing3d/level.ts::buildSpawnPlans()`；光环 / 光柱 / 名字牌在 `components/typing3d/engine.ts::showSpawnMarkers()` |
@@ -246,22 +272,72 @@ python scripts\build_typing3d_bank.py   # 生成 public/typing/data/typing3d-ban
 | 打错 → 标红 + 「再试一次」 | `Typing3DGame.tsx::handleSubmit()` 的 else 分支 |
 | 走进打开的门 → 下一关 | `engine.ts::checkDoor()` → `onReachDoor` → 换关 |
 | 闯关完成结算页 | `Typing3DGame.tsx::finishRun()`（正确数 / 总用时 / 正确率 / 返回大厅） |
-| 一键拉起桌面版 | `backend/app/api/v1/launcher.py` 的 `POST /api/v1/launcher/3d-typing` |
+| 知识点提示（代码题认出 Python 关键字） | `lib/typing3d/knowledge.ts::knowledgeFor()` |
+| 知识点掌握度（跨局跨天存档） | `lib/typing3d/mastery.ts::recordAttempt()` / `masteryRows()` / `buildWeakReview()` |
+| 结算页「练薄弱点」定向复习 | `Typing3DGame.tsx` 里的 `weakReview`，按钮 `data-testid="typing-3d-review-weak"` |
 
-#### 桌面版（Ursina，可选）
+### 🧭 3D 编程迷宫
 
-```powershell
-# 安装依赖（Python 3.10+）
-pip install -r game3d\requirements.txt
+在浏览器里直接玩的第一人称 3D 迷宫。玩家写 Python 让探险家自己走：
+`move()` 走一步、`turn_left()` / `turn_right()` 转弯，代码跑起来探险家就照着走。
+所有门长得一模一样，走错的那扇是陷阱门，会弹一道 Python 语法题，**答对才放你回来**；
+找到真正发光的出口门通关，捡齐金币评三星。
 
-# 在项目根目录（python-adventure）下启动
-python -m game3d.main              # 窗口模式 1280x720
-python -m game3d.main --fullscreen # 全屏
+* **网页版**：Next.js + three.js，浏览器直接玩
+* **学习闭环**：每次答题都记进知识点掌握度，答错或改对的知识点进「待复习」，
+  下次结算页直接点名；通关奖励回写站内 XP 与金币
+* **渐进式 UI**：材质条 / 小地图 / 小跟班默认收起，要看才点开；进关有三步引导，随时可跳过
+
+```text
+http://localhost:3000/maze3d
 ```
 
-桌面版不依赖 Next.js 前端和 FastAPI 后端，纯本地运行、不联网。
-模型全部用 Cube / Plane 拼，不依赖外部模型和贴图。
-完整说明（文件结构、每个功能对应哪段代码、常见问题）见 [`game3d/README.md`](./game3d/README.md)。
+验收脚本：`node scripts/qa-maze3d.mjs`（进入 → 引导 → HUD 展开收起 → 撞陷阱门答题 →
+通关 → 结算 → 回大厅 → 首页入口），截图落在 `.qa-maze3d/`。
+
+### 🦖 恐龙大世界
+
+浏览器里直接玩的第三人称恐龙狩猎生存游戏（three.js + 原生 DOM HUD）：
+
+* **网页版**：纯前端单页 `public/dino/index.html`，不依赖后端就能跑
+* **第三人称 / 第一人称**：`V` 键随时切换，第一人称能看到手持麻醉枪和准星
+* **核心玩法**：用麻醉镖放倒偷猎者、收集恐龙蛋、翻爷爷留下的野外笔记
+* **学习结合**：地图里有一台「爷爷的野外终端」，按 `F` 打开
+
+#### 研究终端（按 `F`）
+
+终端是一个 CRT 风格的覆盖层，打开时游戏自动暂停，四个页签：
+
+| 页签 | 内容 |
+| --- | --- |
+| 速查表 | 32 张 Python 速查卡片，按语言特性 / 数据结构 / 函数 / 进阶分类 |
+| 图鉴研究 | 每发现一个物种就解锁一道专属题，答对才算「已研究」 |
+| 练习场 | 45 道三选一练习题，答对 +30 麻醉镖 |
+| 成就 | 9 个成就的解锁状态 |
+
+#### 成长与反馈
+
+* **弹药经济**：初始 45 发，上限 90 发。麻醉镖消耗 1 发，
+  击倒偷猎者 +10、捡蛋 +5、翻笔记 +5、答对题 +30、答错也 +8（不会卡死）
+* **答题增益（学习直接影响手感）**：在终端答对练习题，9 秒内射速提升一倍；
+  图鉴研究成功，12 秒内移动速度提升 35%。增益期间准星变绿，
+  HUD 冒一个倒计时胶囊。平时不显示，不占画面
+* **连击**：连续击倒偷猎者会累计连击，每一档额外加分；受伤会断连击
+* **9 个成就**：首次狩猎、猎手、连击大师、无伤、蛋收集者、笔记收集者、
+  图鉴研究者、实验室好手、疾速猎手
+* **图鉴**：按 `E` 打开，每个物种显示「已研究 / 待研究」，
+  研究完成才会解锁对应速查卡
+* **渐进式 UI**：HUD 常驻只留状态胶囊，任务和操作面板默认收起，
+  点开才展开，画面不堆文字
+
+#### 相关文件
+
+| 需求 | 对应代码 |
+| --- | --- |
+| 游戏本体 | `public/dino/index.html` |
+| Python 题库 / 速查卡 / 图鉴题 | `public/dino/py-lessons.mjs` |
+| 主界面入口 | `app/page.tsx` 的 `DINO_GAME_URL`（iframe 嵌入，带 `?v=` 版本号） |
+| 浏览器自动化验证 | `scripts/qa-dino-terminal.mjs`、`scripts/qa-dino-iframe.mjs` |
 
 ### 校验
 
@@ -274,12 +350,6 @@ npm run lint
 
 # 后端测试（pytest）
 python -m pytest backend/tests -q
-```
-
-```powershell
-# 3D 打字闯关 · 每日题库自检（不需要图形环境）
-python game3d\tests\test_questions.py
-python -m game3d.questions      # 打印当天的题目清单
 ```
 
 ---
@@ -312,6 +382,7 @@ game-google/
 │   └── typing3d/               # 3D 打字闯关（three.js 引擎 + React 界面）
 │
 ├── public/typing/              # 打字 SPA（独立 HTML/JS/CSS/资源）+ 3D 闯关离线题库
+├── public/dino/                # 恐龙大世界（独立 HTML + three.js）+ Python 学习内容
 │
 ├── backend/                    # FastAPI 服务
 │   ├── app/api/v1/             # 27 个路由：auth/pvp/pets/typing/...
@@ -325,7 +396,6 @@ game-google/
 ├── store/                      # Zustand 状态（game/auth/pvp）
 ├── server/                     # Node 侧 WS / 实时网关
 ├── scripts/                    # 同步 / 资产刷新 / QA 脚本
-├── game3d/                     # 🏔️ 3D 打字闯关（Ursina 桌面版，网页版的附加选项）
 ├── deploy/                     # 生产部署脚本 + nginx + 文档
 ├── release/                    # 部署包 + SHA256SUMS + 发布说明
 └── __tests__/                  # Jest 单元测试（21 套件 / 100 用例）

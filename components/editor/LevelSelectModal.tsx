@@ -8,6 +8,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuthStore } from "@/store/authStore";
+import {
+  GamePanelEmpty,
+  GamePanelError,
+  GamePanelLoading,
+} from "@/components/ui/GamePanelState";
 import { useEditorStore } from "@/store/editorStore";
 import { getApiBaseUrl } from "@/lib/config/api";
 import {
@@ -16,7 +21,6 @@ import {
   RefreshCw,
   Trash2,
   Calendar,
-  AlertCircle,
   FolderOpen,
 } from "lucide-react";
 
@@ -252,6 +256,7 @@ export default function LevelSelectModal({
             </button>
             <button
               onClick={onClose}
+              data-testid="level-select-close"
               className="p-2 hover:bg-red-900/30 rounded-lg transition-colors"
             >
               <X className="w-5 h-5 text-yellow-400" />
@@ -263,29 +268,27 @@ export default function LevelSelectModal({
         <div className="flex-1 overflow-y-auto p-4">
           {/* Error Message */}
           {(error || loadError) && (
-            <div className="mb-4 p-3 bg-red-900/50 border border-red-500/50 rounded-lg flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
-              <span className="text-red-200">{error || loadError}</span>
-            </div>
+            <GamePanelError
+              className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-950/30"
+              title="关卡列表加载失败"
+              message={error || loadError || ""}
+              onRetry={() => {
+                setError(null);
+                clearError();
+                void fetchLevels();
+              }}
+            />
           )}
 
           {/* Loading State */}
-          {isLoading && (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-8 h-8 text-yellow-400 animate-spin" />
-              <span className="ml-3 text-yellow-200">加载中...</span>
-            </div>
-          )}
+          {isLoading && <GamePanelLoading />}
 
           {/* Empty State */}
           {!isLoading && levels.length === 0 && (
-            <div className="text-center py-12">
-              <FolderOpen className="w-16 h-16 text-yellow-600/50 mx-auto mb-4" />
-              <p className="text-yellow-200/60">暂无保存的关卡</p>
-              <p className="text-yellow-200/40 text-sm mt-2">
-                创建并保存关卡后，可以在这里加载
-              </p>
-            </div>
+            <GamePanelEmpty
+              title="暂无保存的关卡"
+              description="创建并保存关卡后，可以在这里加载"
+            />
           )}
 
           {/* Level List */}

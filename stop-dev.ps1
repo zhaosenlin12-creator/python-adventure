@@ -1,20 +1,21 @@
-<#
+﻿<#
 .SYNOPSIS
-    停止 start-dev.ps1 启动的后端 / 前端服务。
+    停掉守护进程和它拉起来的后端 / 前端服务。
 
 .EXAMPLE
     .\stop-dev.ps1
 #>
 $ErrorActionPreference = 'SilentlyContinue'
 
-foreach ($port in 8000, 3000) {
-    $conn = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $conn) {
-        Write-Host "[i] 端口 $port 没有服务在跑"
-        continue
-    }
-    $proc = [System.Diagnostics.Process]::GetProcessById($conn.OwningProcess)
-    $proc.Kill()
-    $proc.WaitForExit(5000) | Out-Null
-    Write-Host "[ok] 已停止端口 $port 的服务 (pid $($conn.OwningProcess))" -ForegroundColor Green
+$root = $PSScriptRoot
+$pyExe = Join-Path $root 'backend\.venv\Scripts\python.exe'
+$supervisor = Join-Path $root 'scripts\dev_supervisor.py'
+
+if (Test-Path $pyExe) {
+    & $pyExe $supervisor --stop
+} else {
+    Write-Host '[i] 找不到后端虚拟环境，跳过守护进程停止'
 }
+
+Write-Host ''
+Write-Host '[ok] 服务已停止' -ForegroundColor Green

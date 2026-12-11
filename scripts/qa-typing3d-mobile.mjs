@@ -317,8 +317,11 @@ async function main() {
         await tapElement(cdp, submitButton.first());
         await page.waitForTimeout(900);
     }
-    const doorOpen = await page.evaluate(() => window.__typing3d?.doorOpen?.() ?? false);
-    check("点「提交」后答对、门打开", doorOpen, `题目「${raw.slice(0, 14)}」`);
+    // 新版流程：答对是「线索归档」，门要等解密台拼完才开
+    const archived = await page.evaluate(
+        () => window.__typing3dUi?.mission?.()?.archived?.length ?? 0,
+    );
+    check("点「提交」后答对、线索归档", archived === 1, `题目「${raw.slice(0, 14)}」`);
     await page.screenshot({ path: path.join(OUT, "m06-solved.png") });
 
     check("全程没有页面报错", errors.length === 0, errors.slice(0, 2).join(" | "));

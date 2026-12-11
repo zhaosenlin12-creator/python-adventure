@@ -61,12 +61,30 @@ foreach ($package in $Packages) {
                 throw "$package contains unsafe manual deletion of active SQLite WAL/SHM files"
             }
 
-            if ($scriptText -notmatch 'pm2 start npm --name game --max-memory-restart 512M') {
-                throw "$package does not enforce the expected 512M PM2 memory restart limit"
+            if ($scriptText -notmatch 'run_prod\.py\s+--name\s+game-backend[\s\S]*--max-memory-restart\s+400M') {
+                throw "$package does not enforce the expected 400M PM2 memory restart limit for game-backend"
             }
         }
 
         if ($package.EndsWith("game-deploy.zip", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $frontendScriptEntry = $archive.Entries |
+                Where-Object { $_.FullName.Replace('\', '/') -eq "deploy/post-upload-frontend.sh" } |
+                Select-Object -First 1
+            if ($null -eq $frontendScriptEntry) {
+                throw "$package is missing deploy/post-upload-frontend.sh"
+            }
+
+            $frontendReader = New-Object System.IO.StreamReader($frontendScriptEntry.Open())
+            try {
+                $frontendScriptText = $frontendReader.ReadToEnd()
+            } finally {
+                $frontendReader.Dispose()
+            }
+
+            if ($frontendScriptText -notmatch 'pm2 start npm --name game --max-memory-restart 512M') {
+                throw "$package does not enforce the expected 512M PM2 memory restart limit for game"
+            }
+
             $runtimeSignatureEntry = $archive.Entries |
                 Where-Object { $_.FullName.Replace('\', '/') -eq "deploy/FRONTEND_RUNTIME_SIGNATURE.txt" } |
                 Select-Object -First 1

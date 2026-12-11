@@ -187,9 +187,60 @@ async function main() {
         await page.keyboard.press("Enter");
         await page.waitForTimeout(1200);
 
-        const doorOpen = await page.evaluate(() => window.__typing3d?.doorOpen?.() ?? false);
-        check("答对之后门打开", doorOpen === true);
+        const archivedFirst = await page.evaluate(
+            () => window.__typing3dUi?.mission?.()?.archived?.length ?? 0,
+        );
+        check("答对之后线索归档", archivedFirst === 1, `archived=${archivedFirst}`);
         await page.screenshot({ path: path.join(OUT, "05-solved.png") });
+
+        // 新版流程：线索归档完还要去解密台按时间顺序拼一遍，门才会开。
+        const cluePanels = await page.evaluate(() => window.__typing3d?.cluePanels?.() ?? []);
+        const clues = await page.evaluate(() => window.__typing3dUi?.clues?.() ?? []);
+        const pinyinMode = await page.evaluate(
+            () => window.__typing3dUi?.inputMode?.() === "pinyin",
+        );
+        const typeAnswer = async (text) => {
+            await page.locator('[data-testid="typing-3d-input"]').fill("");
+            await page.keyboard.type(text, { delay: 8 });
+            await page.keyboard.press("Enter");
+        };
+        for (let index = 1; index < cluePanels.length; index += 1) {
+            const spot = cluePanels[index];
+            await page.evaluate(
+                ([x, z]) => window.__typing3d?.teleport?.(x, z - 2.4),
+                [spot.x, spot.z],
+            );
+            await page.waitForTimeout(400);
+            await page.waitForSelector('[data-testid="typing-3d-panel-button"]', { timeout: 15_000 });
+            await page.click('[data-testid="typing-3d-panel-button"]');
+            await page.waitForSelector('[data-testid="typing-3d-input"]', { timeout: 15_000 });
+            const clue = clues[index];
+            await typeAnswer(pinyinMode ? clue.pinyin : clue.text);
+            await page.waitForTimeout(900);
+        }
+        const archivedAll = await page.evaluate(
+            () => window.__typing3dUi?.mission?.()?.archived?.length ?? 0,
+        );
+        check("线索全部归档", archivedAll === cluePanels.length, `${archivedAll}/${cluePanels.length}`);
+
+        const decryptPanel = await page.evaluate(() => window.__typing3d?.decryptPanel?.() ?? null);
+        check("拿到了解密台的位置", Boolean(decryptPanel));
+        if (decryptPanel) {
+            await page.evaluate(
+                ([x, z]) => window.__typing3d?.teleport?.(x, z - 2.4),
+                [decryptPanel.x, decryptPanel.z],
+            );
+            await page.waitForTimeout(400);
+            await page.waitForSelector('[data-testid="typing-3d-panel-button"]', { timeout: 15_000 });
+            await page.click('[data-testid="typing-3d-panel-button"]');
+            await page.waitForSelector('[data-testid="typing-3d-input"]', { timeout: 15_000 });
+            for (const clue of clues) {
+                await typeAnswer(pinyinMode ? clue.pinyin : clue.text);
+                await page.waitForTimeout(800);
+            }
+        }
+        const doorOpen = await page.evaluate(() => window.__typing3d?.doorOpen?.() ?? false);
+        check("解密之后门打开", doorOpen === true);
 
         // 穿门进入下一关：先站到门口，再转身朝门走
         const before = await page.locator('[data-testid="typing-3d-level"]').textContent();

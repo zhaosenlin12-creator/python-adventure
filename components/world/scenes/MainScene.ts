@@ -399,7 +399,7 @@ export class MainScene extends Phaser.Scene {
         }).setOrigin(1, 1).setScrollFactor(0).setDepth(1100);
 
         // 返回按钮（固定在相机）
-        const backButton = this.add.text(20, 20, '← 返回主菜单', {
+        const backButton = this.add.text(20, 20, '← 返回大厅', {
             fontSize: '16px',
             color: '#ffffff',
             backgroundColor: '#333333',
@@ -741,6 +741,16 @@ export class MainScene extends Phaser.Scene {
                 color: 0xff6b6b,
                 emoji: '⚔️',
                 requiredSkills: ['double_jump'] // 需要基础技能
+            },
+            {
+                // 3D 编程迷宫：岛上第二个传送门，写 Python 走出迷宫
+                id: 'maze3d',
+                x: 2400,
+                y: groundY - 200,
+                title: '3D 编程迷宫',
+                color: 0x7dd3fc,
+                emoji: '🧭',
+                requiredSkills: [] // 人人都能进，不用解锁技能
             },
             {
                 id: 'battle_royale',

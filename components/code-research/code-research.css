@@ -3208,16 +3208,6 @@
   color: #ffd230;
 }
 
-.cr-loading {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  color: #80dfff;
-  background: #101827;
-  font-size: 1.3rem;
-  font-weight: 900;
-}
-
 .cr-drawer-backdrop {
   position: fixed;
   inset: 0;

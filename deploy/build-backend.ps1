@@ -38,6 +38,31 @@ function Convert-ShellScriptsToLf {
     }
 }
 
+function Repair-ZipEntryAttributes {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    # 同上：补目录属性，避免 Linux 解压出没有 x 权限的目录。
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::Open(
+        (Resolve-Path -LiteralPath $Path),
+        [System.IO.Compression.ZipArchiveMode]::Update
+    )
+    try {
+        foreach ($entry in $archive.Entries) {
+            if ($entry.FullName -match '[\\/]$') {
+                $entry.ExternalAttributes = [int](0x10 -bor (0x41ED -shl 16))
+            } else {
+                $entry.ExternalAttributes = [int](0x81A4 -shl 16)
+            }
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
 Write-Host "Preparing backend package..." -ForegroundColor Yellow
 
 if (Test-Path $zipFile) {
@@ -84,6 +109,7 @@ Get-ChildItem -Path $stageDir -Recurse -File -Force |
     Remove-Item -Force
 
 Compress-Archive -Path "$stageDir\*" -DestinationPath $zipFile -Force
+Repair-ZipEntryAttributes -Path $zipFile
 Remove-Item -LiteralPath $stageDir -Recurse -Force
 
 & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts/verify-deploy-packages.ps1" -Packages $zipFile

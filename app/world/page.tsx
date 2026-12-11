@@ -11,8 +11,9 @@ import { useRouter } from 'next/navigation';
 
 const PhaserGame = dynamicImport(() => import('@/components/world/PhaserGame'), {
     ssr: false,
-    loading: () => <div className="w-full h-screen bg-gradient-to-b from-[#0a0e27] via-[#1a1e3e] to-[#0a0e27] flex items-center justify-center text-blue-400 font-pixel">开放世界加载中...</div>
+    loading: () => <GameLoading />
 });
+import GameLoading from "@/components/ui/GameLoading";
 import SkillChallengeModal from "@/components/game/SkillChallengeModal";
 import DoorChallengeModal from "@/components/game/DoorChallengeModal";
 import SkillTreeModal from "@/components/game/SkillTreeModal";
@@ -32,26 +33,16 @@ const PvpBattleSystem = dynamicPvp(() => import('@/components/game/pvp/PvpBattle
 const PvpBattleRoyaleSystem = dynamicPvp(() => import('@/components/game/pvp-br/PvpBattleRoyaleSystem'), {
     ssr: false,
     loading: () => (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/88 backdrop-blur-sm">
-            <div className="rounded-[28px] border border-cyan-300/15 bg-slate-900/92 px-7 py-6 text-center shadow-[0_24px_70px_rgba(2,6,23,0.52)]">
-                <div className="mx-auto mb-4 h-11 w-11 animate-spin rounded-full border-2 border-cyan-300/20 border-t-cyan-300" />
-                <div className="text-lg font-semibold text-white">正在进入宠物生存乱斗...</div>
-                <div className="mt-2 max-w-sm text-sm leading-6 text-slate-300">
-                    已触发交互，系统正在加载大厅与联网资源。加载完成后会自动进入，不需要重复按 E/F。
-                </div>
-            </div>
+        <div className="fixed inset-0 z-[100]">
+            <GameLoading className="h-full min-h-0 bg-slate-950/88" />
         </div>
     )
 });
 const PlatformGame = dynamicImport(() => import("@/components/game/PlatformGame"), {
     ssr: false,
     loading: () => (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/92">
-            <div className="rounded-2xl border border-cyan-300/20 bg-slate-900/95 px-7 py-6 text-center shadow-2xl">
-                <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-cyan-300/20 border-t-cyan-300" />
-                <div className="text-lg font-semibold text-white">正在加载战役关卡...</div>
-                <div className="mt-2 text-sm text-slate-300">只加载当前关卡需要的资源</div>
-            </div>
+        <div className="fixed inset-0 z-[100]">
+            <GameLoading className="h-full min-h-0 bg-slate-950/92" />
         </div>
     )
 });
@@ -375,6 +366,12 @@ export default function WorldPage() {
                         router.push('/typing-3d?from=world');
                     }, 100);
                     break;
+                case 'maze3d':
+                    // 3D 编程迷宫 - 岛上的传送门，直接进第一人称迷宫
+                    debugLog('[WorldPage] 进入 3D 编程迷宫...');
+                    musicManager.stop();
+                    router.push('/maze3d?from=world');
+                    break;
                 case 'wanted':
                     // 通缉令 - 在大世界内以窗口形式打开玩法
                     debugLog('[WorldPage] 打开通缉令窗口...');
@@ -592,25 +589,15 @@ export default function WorldPage() {
         <div className="relative w-full h-screen" data-build-version={BUILD_VERSION}>
             {/* 🔥 创意工坊加载提示 */}
             {isLoadingEditor && (
-                <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center">
-                    <div className="text-6xl mb-4 animate-bounce">🎨</div>
-                    <div className="text-yellow-400 font-pixel text-2xl mb-2">正在进入创意工坊...</div>
-                    <div className="text-gray-400 text-sm">加载编辑器资源中，请稍候</div>
-                    <div className="mt-4 w-48 h-2 bg-gray-700 rounded-full overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-yellow-400 to-orange-500 animate-pulse rounded-full" style={{ width: '60%' }} />
-                    </div>
+                <div className="fixed inset-0 z-[100]">
+                    <GameLoading className="h-full min-h-0 bg-black/90" />
                 </div>
             )}
             
             {/* 🔥 3D 打字闯关加载提示 */}
             {isLoadingTyping3d && (
-                <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center">
-                    <div className="text-6xl mb-4 animate-bounce">⌨️</div>
-                    <div className="text-teal-300 font-pixel text-2xl mb-2">正在进入 3D 打字闯关...</div>
-                    <div className="text-gray-400 text-sm">加载 3D 场景资源中，请稍候</div>
-                    <div className="mt-4 w-48 h-2 bg-gray-700 rounded-full overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-teal-400 to-cyan-500 animate-pulse rounded-full" style={{ width: '60%' }} />
-                    </div>
+                <div className="fixed inset-0 z-[100]">
+                    <GameLoading className="h-full min-h-0 bg-black/90" />
                 </div>
             )}
 
@@ -627,6 +614,7 @@ export default function WorldPage() {
                     players={onlinePlayers}
                     currentUserId={user.id}
                     mapArea="开放世界"
+                    onOpenWanted={() => { setShowWanted(true); window.dispatchEvent(new Event('modal-opened')); }}
                     connectionNotice={worldSyncNotice}
                 />
             )}
@@ -767,7 +755,7 @@ export default function WorldPage() {
                             </div>
                         )}
                         <iframe
-                            src="/wanted.html?v=27"
+                            src="/wanted.html?v=28"
                             title="通缉令玩法"
                             className={`w-full border-0 bg-[#1a1b26] ${wantedImmersive ? 'h-full flex-1' : 'flex-1'}`}
                         />
@@ -778,15 +766,6 @@ export default function WorldPage() {
             {/* 底部备案信息 */}
             <Footer />
 
-            {/* 通缉令入口按钮 */}
-            <button
-                onClick={() => { setShowWanted(true); window.dispatchEvent(new Event('modal-opened')); }}
-                className="fixed right-3 top-16 z-[90] flex items-center gap-2 rounded-full border border-cyan-300/30 bg-slate-900/85 px-4 py-2.5 text-sm font-bold text-cyan-100 shadow-[0_8px_24px_rgba(2,6,23,0.5)] backdrop-blur-sm hover:border-cyan-300/60 hover:bg-slate-800/90 sm:text-base"
-                aria-label="打开通缉令玩法"
-            >
-                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
-                通缉令
-            </button>
         </div>
         </OrientationLock>
     );

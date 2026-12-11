@@ -1,19 +1,34 @@
 /**
  * 关卡生成：纯数据，不碰 three.js，所以可以直接单测。
  *
- * 每一关是一个封闭石室：出生点在南墙边，答题面板在厅中央，
- * 答对后北墙的门会打开，穿过去就是下一关。越往后柱子越多、路越绕。
+ * 每一关是一间「档案室」：
+ *   中央是档案柱和解密台，四周散着线索碑，墙边摆着家具，
+ *   出生点在南墙边，出口门开在北墙。
+ *
+ * 线索碑越多、房间越大、线索藏得越深，就是越往后的关卡。
  */
 
 import { mulberry32 } from "./bank";
-import type { BoxSpec, EasterEggSpec, LevelLayout, PanelSpec, SpawnOption } from "./types";
+import { chapterForLevel, cluesForLevel, roomNameForLevel, type PropKind } from "./story";
+import type {
+    BoxSpec,
+    EasterEggSpec,
+    LevelLayout,
+    PanelSpec,
+    PropSpec,
+    SpawnOption,
+} from "./types";
 
-/** 几套配色轮着来，24 关不会看着都一样。 */
+/** 兼容旧代码：现在配色跟着章节走，不再轮换。 */
 export const LEVEL_THEMES: LevelLayout["theme"][] = [
-    { floor: 0x2b3152, wall: 0x3c4470, accent: 0x35d0c0, glow: 0x7ef9e4, fog: 0x0d1230 },
-    { floor: 0x3a2c2b, wall: 0x5a3c31, accent: 0xffb347, glow: 0xffd9a0, fog: 0x2a1512 },
-    { floor: 0x173a4c, wall: 0x1e4f6a, accent: 0x4fc3f7, glow: 0xa6ecff, fog: 0x071f2d },
-    { floor: 0x20422f, wall: 0x2d5f49, accent: 0x9ae06a, glow: 0xdcffb8, fog: 0x0c241b },
+    {
+        floor: 0x2b3152,
+        wall: 0x3c4470,
+        accent: 0x35d0c0,
+        glow: 0x7ef9e4,
+        fog: 0x0d1230,
+        sky: 0x101736,
+    },
 ];
 
 const WALL_HEIGHT = 5;
@@ -26,12 +41,21 @@ function distance(ax: number, az: number, bx: number, bz: number): number {
     return Math.hypot(ax - bx, az - bz);
 }
 
-export function buildLevel(index: number, seed: number): LevelLayout {
+/**
+ * 生成一关的布局。
+ *
+ * practice = true 时是「纯练习」房间：只有训练碑，没有线索碑和解密台，
+ * 房间也小一圈——重练错题的时候不用满世界找东西。
+ */
+export function buildLevel(index: number, seed: number, practice = false): LevelLayout {
     const random = mulberry32((seed + index * 7919) >>> 0);
+    const chapter = chapterForLevel(index);
+    const clueCount = cluesForLevel(index).length;
 
-    const growth = Math.min(index, 9) * 1.8;
-    const width = 28 + growth;
-    const depth = 28 + growth;
+    // 房间越往后越大：线索更多，找线索本身就成了任务。
+    const growth = practice ? 0 : Math.min(index, 11) * 1.35;
+    const width = 32 + growth;
+    const depth = 32 + growth;
     const halfWidth = width / 2;
     const halfDepth = depth / 2;
 
@@ -79,17 +103,65 @@ export function buildLevel(index: number, seed: number): LevelLayout {
         addBox({ x: (doorRight + halfWidth) / 2, z: halfDepth + WALL_THICKNESS / 2, width: rightSpan, depth: WALL_THICKNESS, height: WALL_HEIGHT, kind: "wall" });
     }
 
-    // 答题面板：找一个离出生点够远、离门也不近的位置
-    let panel: PanelSpec = { x: 0, z: 0, rotation: 0 };
-    for (let attempt = 0; attempt < 80; attempt += 1) {
-        const x = (random() * 2 - 1) * Math.max(0, halfWidth - 4.5);
-        const z = (random() * 2 - 1) * Math.max(0, halfDepth - 4.5);
-        if (distance(x, z, spawn.x, spawn.z) < 9) continue;
-        if (spawns.some((option) => distance(x, z, option.x, option.z) < 8)) continue;
-        if (distance(x, z, door.x, door.z) < 7) continue;
-        if (parkour.platforms.some((item) => distance(x, z, item.x, item.z) < 4.2)) continue;
-        panel = { x, z, rotation: Math.atan2(spawn.x - x, spawn.z - z) };
-        break;
+    // 档案柱在房间中央：所有线索归档后都往这儿汇。
+    const archive = findOpenSpot(random, halfWidth, halfDepth, [
+        { x: spawn.x, z: spawn.z, radius: 7 },
+        { x: door.x, z: door.z, radius: 7 },
+        { x: parkour.center.x, z: parkour.center.z, radius: 6 },
+        ...spawns.map((option) => ({ x: option.x, z: option.z, radius: 4 })),
+    ], 4.5);
+
+    // 解密台紧挨档案柱：线索齐了往这儿走。
+    const decrypt = {
+        x: archive.x + 2.8,
+        z: archive.z + 1.4,
+    };
+
+    // 线索碑：分散在房间里，越往后藏得越深。
+    const panels: PanelSpec[] = [];
+    const taken: Array<{ x: number; z: number; radius: number }> = [
+        { x: archive.x, z: archive.z, radius: 4.4 },
+        { x: decrypt.x, z: decrypt.z, radius: 4.4 },
+        { x: door.x, z: door.z - 1.5, radius: 5.4 },
+        { x: spawn.x, z: spawn.z, radius: 5 },
+        { x: parkour.center.x, z: parkour.center.z, radius: 4.4 },
+        { x: parkour.launchPad.x, z: parkour.launchPad.z, radius: 2.6 },
+        ...spawns.map((option) => ({ x: option.x, z: option.z, radius: 3.4 })),
+    ];
+    for (let order = 0; order < (practice ? 0 : clueCount); order += 1) {
+        const spot = findOpenSpot(random, halfWidth, halfDepth, taken, 8.5);
+        panels.push({
+            id: panels.length,
+            x: spot.x,
+            z: spot.z,
+            rotation: Math.atan2(spawn.x - spot.x, spawn.z - spot.z),
+            kind: "clue",
+            clueIndex: order,
+        });
+        taken.push({ x: spot.x, z: spot.z, radius: 5 });
+    }
+
+    // 训练碑：每日题库的练习位，可选，做完给分给星。
+    const trainSpot = findOpenSpot(random, halfWidth, halfDepth, taken, 6);
+    panels.push({
+        id: panels.length,
+        x: trainSpot.x,
+        z: trainSpot.z,
+        rotation: Math.atan2(spawn.x - trainSpot.x, spawn.z - trainSpot.z),
+        kind: "train",
+    });
+    taken.push({ x: trainSpot.x, z: trainSpot.z, radius: 4.4 });
+
+    // 解密台最后加入面板列表：它在中央，编号靠后也不影响寻路。
+    // 纯练习房间不需要解密台。
+    if (!practice) {
+        panels.push({
+            id: panels.length,
+            x: decrypt.x,
+            z: decrypt.z,
+            rotation: Math.atan2(archive.x - decrypt.x, archive.z - decrypt.z),
+            kind: "decrypt",
+        });
     }
 
     // 柱子：越往后越多，但都要避开出生点、面板和门
@@ -111,20 +183,11 @@ export function buildLevel(index: number, seed: number): LevelLayout {
         [candidates[index2], candidates[swap]] = [candidates[swap], candidates[index2]];
     }
 
-    const placed: Array<{ x: number; z: number; radius: number }> = [
-        { x: spawn.x, z: spawn.z, radius: 4.2 },
-        ...spawns.map((option) => ({ x: option.x, z: option.z, radius: 3.2 })),
-        { x: panel.x, z: panel.z, radius: 4.6 },
-        { x: door.x, z: door.z - 1.5, radius: 5.4 },
-        // 跑酷塔和弹跳板：柱子别长在路线上
-        { x: parkour.center.x, z: parkour.center.z, radius: 4.4 },
-        { x: parkour.launchPad.x, z: parkour.launchPad.z, radius: 2.6 },
-    ];
     let placedCount = 0;
     for (const candidate of candidates) {
         if (placedCount >= pillarTarget) break;
         const radius = 2.1;
-        if (placed.some((item) => distance(candidate.x, candidate.z, item.x, item.z) < item.radius + radius)) continue;
+        if (taken.some((item) => distance(candidate.x, candidate.z, item.x, item.z) < item.radius + radius)) continue;
         const tall = random() > 0.45;
         const size = tall ? 2.4 : 3.6;
         boxes.push({
@@ -135,7 +198,7 @@ export function buildLevel(index: number, seed: number): LevelLayout {
             height: tall ? 3.4 : 1.1,
             kind: tall ? "pillar" : "step",
         });
-        placed.push({ x: candidate.x, z: candidate.z, radius });
+        taken.push({ x: candidate.x, z: candidate.z, radius });
         placedCount += 1;
     }
 
@@ -156,7 +219,7 @@ export function buildLevel(index: number, seed: number): LevelLayout {
         const z = (random() * 2 - 1) * Math.max(0, halfDepth - 3);
         if (distance(x, z, spawn.x, spawn.z) < 8) continue;
         if (spawns.some((option) => distance(x, z, option.x, option.z) < 6)) continue;
-        if (distance(x, z, panel.x, panel.z) < 7) continue;
+        if (panels.some((item) => distance(x, z, item.x, item.z) < 7)) continue;
         if (distance(x, z, door.x, door.z) < 6) continue;
         if (parkour.platforms.some((item) => distance(x, z, item.x, item.z) < 3.5)) continue;
         if (boxes.some((box) => distance(x, z, box.x, box.z) < 3)) continue;
@@ -165,18 +228,51 @@ export function buildLevel(index: number, seed: number): LevelLayout {
         break;
     }
 
+    // 家具：沿着墙摆一圈，让房间看着像个地方，而不是个空盒子。
+    const props = buildProps(random, halfWidth, halfDepth, chapter.props, door, spawn, [
+        { x: parkour.launchPad.x, z: parkour.launchPad.z, radius: 4.2 },
+        { x: parkour.center.x, z: parkour.center.z, radius: 4.2 },
+    ]);
+
+    // 大房间光靠墙边的家具会显得中间空一大片，
+    // 再往屋里散几件矮家具，房间才像个真地方。
+    const clutterCount = practice ? 0 : Math.min(10, Math.max(0, Math.floor(growth / 2.4)));
+    // 弹跳板上面不能压家具：盖住了玩家就踩不到
+    taken.push({ x: parkour.launchPad.x, z: parkour.launchPad.z, radius: 4.2 });
+    for (let index = 0; index < clutterCount; index += 1) {
+        const kinds = chapter.props.filter((kind) => kind !== "shelf");
+        if (!kinds.length) break;
+        const kind = kinds[Math.floor(random() * kinds.length) % kinds.length];
+        const [width, depth, height] = PROP_SIZE[kind];
+        const isPipe = kind === "pipe";
+        const spot = findOpenSpot(random, halfWidth, halfDepth, taken, 5);
+        props.push({
+            kind,
+            x: spot.x,
+            z: spot.z,
+            rotation: random() * Math.PI * 2,
+            width: isPipe ? 3.4 : width,
+            depth: isPipe ? 0.6 : depth,
+            height: isPipe ? 0.55 : height,
+        });
+        taken.push({ x: spot.x, z: spot.z, radius: 3 });
+    }
+
     return {
         index,
         width,
         depth,
+        roomName: roomNameForLevel(index),
         spawn,
         spawns,
-        panels: [panel],
+        panels,
+        archive,
+        props,
         door,
         boxes,
         platforms: parkour.platforms,
         eggs,
-        theme: LEVEL_THEMES[index % LEVEL_THEMES.length],
+        theme: { ...chapter.palette },
     };
 }
 
@@ -191,9 +287,113 @@ export function isSpawnClear(layout: LevelLayout): boolean {
         }),
     );
 }
+
+/**
+ * 在房间里找一块空地。
+ *
+ * 先随机试，找不到合适的就退化成「离所有禁区都最远」的那个点，
+ * 保证任何随机种子都能生成出可玩的房间。
+ */
+function findOpenSpot(
+    random: () => number,
+    halfWidth: number,
+    halfDepth: number,
+    blocked: Array<{ x: number; z: number; radius: number }>,
+    clearance: number,
+): { x: number; z: number } {
+    const margin = 3.2;
+    let best = { x: 0, z: 0 };
+    let bestDistance = -1;
+    for (let attempt = 0; attempt < 160; attempt += 1) {
+        const x = (random() * 2 - 1) * Math.max(0, halfWidth - margin);
+        const z = (random() * 2 - 1) * Math.max(0, halfDepth - margin);
+        const nearest = blocked.reduce(
+            (min, item) => Math.min(min, distance(x, z, item.x, item.z) - item.radius),
+            Infinity,
+        );
+        if (nearest >= clearance) return { x, z };
+        if (nearest > bestDistance) {
+            bestDistance = nearest;
+            best = { x, z };
+        }
+    }
+    return best;
+}
+
+/** 家具的尺寸表：宽 / 深 / 高。 */
+const PROP_SIZE: Record<PropKind, [number, number, number]> = {
+    shelf: [3.4, 0.9, 3.1],
+    cabinet: [1.9, 1.0, 2.4],
+    desk: [2.6, 1.5, 1.05],
+    tank: [1.3, 1.3, 2.6],
+    pipe: [0.6, 6.0, 0.6],
+    lamp: [1.0, 1.0, 0.5],
+};
+
+/**
+ * 沿墙摆家具。
+ *
+ * 门口和出生点那一侧要留出空地，不然一进门就被柜子堵住。
+ */
+function buildProps(
+    random: () => number,
+    halfWidth: number,
+    halfDepth: number,
+    kinds: PropKind[],
+    door: { x: number; z: number },
+    spawn: { x: number; z: number },
+    avoid: Array<{ x: number; z: number; radius: number }> = [],
+): PropSpec[] {
+    const props: PropSpec[] = [];
+    if (!kinds.length) return props;
+
+    const margin = 1.1;
+    const step = 4.2;
+
+    // 沿四面墙摆一圈：每个位置随机挑一种家具。
+    const lanes: Array<{ x: number; z: number; rotation: number }> = [];
+    for (let z = -halfDepth + 4; z <= halfDepth - 4; z += step) {
+        lanes.push({ x: -halfWidth + margin, z, rotation: Math.PI / 2 });
+        lanes.push({ x: halfWidth - margin, z, rotation: -Math.PI / 2 });
+    }
+    for (let x = -halfWidth + 4; x <= halfWidth - 4; x += step) {
+        lanes.push({ x, z: -halfDepth + margin, rotation: 0 });
+        lanes.push({ x, z: halfDepth - margin, rotation: Math.PI });
+    }
+
+    for (const lane of lanes) {
+        // 门口留出通道
+        if (distance(lane.x, lane.z, door.x, door.z) < 5.5) continue;
+        // 出生点那一侧留空，开门第一眼能看清房间
+        if (distance(lane.x, lane.z, spawn.x, spawn.z) < 7) continue;
+        // 弹跳板和跑酷塔那一块别放家具：挡着就跳不上去
+        if (avoid.some((zone) => distance(lane.x, lane.z, zone.x, zone.z) < zone.radius)) {
+            continue;
+        }
+
+        const kind = kinds[Math.floor(random() * kinds.length) % kinds.length];
+        const [width, depth, height] = PROP_SIZE[kind];
+        // 管道贴着墙横着放，别挡路
+        const isPipe = kind === "pipe";
+        props.push({
+            kind,
+            x: lane.x,
+            z: lane.z,
+            rotation: isPipe ? lane.rotation + Math.PI / 2 : lane.rotation,
+            width: isPipe ? step * 0.92 : width,
+            depth: isPipe ? 0.6 : depth,
+            height: isPipe ? 0.55 : height,
+        });
+    }
+
+    return props;
+}
+
 /** 四个出生点：南半边墙上各一个，名字固定，开局让玩家挑一个。 */
 function buildSpawnPlans(halfWidth: number, halfDepth: number): SpawnOption[] {
-    const margin = 3.4;
+    // 别贴着墙：第三人称镜头要在身后退开六米多，
+    // 出生点离墙太近的话镜头会一直挤在人物身上。
+    const margin = 8.2;
     return [
         { id: 0, name: "南墙西段", x: -halfWidth * 0.5, z: -halfDepth + margin, color: SPAWN_COLORS[0] },
         { id: 1, name: "南墙东段", x: halfWidth * 0.5, z: -halfDepth + margin, color: SPAWN_COLORS[1] },

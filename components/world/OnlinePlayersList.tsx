@@ -24,6 +24,7 @@ interface Props {
     players: OnlinePlayer[];
     currentUserId: number;
     mapArea?: string;
+    onOpenWanted?: () => void;
     connectionNotice?: {
         tone: 'success' | 'warning' | 'info';
         text: string;
@@ -50,6 +51,7 @@ export default function OnlinePlayersList({
     players,
     currentUserId,
     mapArea = "开放世界",
+    onOpenWanted,
     connectionNotice = null,
 }: Props) {
     const { setActivePrivateChat, setOpen } = useChatStore();
@@ -106,7 +108,26 @@ export default function OnlinePlayersList({
                     className={`w-4 h-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
                 />
             </button>
-            
+
+            {/* 通缉令入口：挂在在线人数下方，随面板一起收起 */}
+            {onOpenWanted && (
+                <button
+                    onClick={onOpenWanted}
+                    className="group flex w-full items-center justify-between border-t border-slate-700 px-3 py-1.5 text-left transition-colors hover:bg-slate-700/80"
+                    aria-label="打开通缉令玩法"
+                    title="通缉令 · 悬赏追凶"
+                >
+                    <span className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full bg-red-500" />
+                        <span className="text-xs font-bold tracking-wide text-cyan-200 group-hover:text-cyan-100">通缉令</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-[10px] text-slate-400 group-hover:text-slate-200">
+                        追凶
+                        <ChevronRight className="h-3.5 w-3.5" />
+                    </span>
+                </button>
+            )}
+
             {connectionNotice ? (
                 <div className={`mx-2 mb-2 rounded-md border px-2 py-1 text-[11px] ${NOTICE_TONE_CLASS[connectionNotice.tone]}`}>
                     {connectionNotice.text}

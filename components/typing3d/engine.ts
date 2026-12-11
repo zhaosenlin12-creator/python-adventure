@@ -11,10 +11,12 @@ import type {
     BoxSpec,
     EasterEggSpec,
     LevelLayout,
+    PanelContent,
     PanelSpec,
     SpawnOption,
     Typing3DItem,
 } from "@/lib/typing3d/types";
+import { KIND_LABEL, knowledgeFor } from "@/lib/typing3d/knowledge";
 
 export type EngineView = "third" | "first";
 
@@ -26,11 +28,32 @@ export interface EngineCallbacks {
     /** 出生点选择界面里，玩家点了某个光环。 */
     onSpawnPick?: (index: number) => void;
     /** 玩家直接点了答题面板（不用走近，远处点一下也能开）。 */
-    onPanelClick?: () => void;
+    onPanelClick?: (panelId: number) => void;
     /** 玩家碰到了彩蛋（空中的问号方块 / 跑酷顶端的祭坛）。 */
     onEasterEgg?: (egg: EasterEggSpec, kind: "cube" | "altar") => void;
     /** 玩家踩到了弹跳板。 */
     onBouncePad?: () => void;
+}
+
+/** 一个面板的视觉件：屏幕、贴图、光晕、灯。 */
+interface PanelVisual {
+    group: THREE.Group;
+    /** 上下浮动的那一层。 */
+    float: THREE.Group;
+    screen: THREE.Mesh;
+    texture: THREE.CanvasTexture;
+    glow: THREE.Sprite;
+    light: THREE.PointLight;
+    /** 底座环，答对之后变色。 */
+    ring: THREE.Mesh;
+    /** 面板原始内容，解开时重绘用。 */
+    content: PanelContent;
+    /** 面板类型。 */
+    kind: PanelSpec["kind"];
+    /** 版式（决定画布比例）。 */
+    shape: PanelShape;
+    /** 面板类型对应的装饰（光柱 / 悬浮环）。 */
+    extra?: THREE.Object3D;
 }
 
 export interface EngineInput {
@@ -62,8 +85,18 @@ const STEP_UP = 0.36;
 /** 下落速度上限，防止穿过地面。 */
 const MAX_FALL_SPEED = 34;
 const PANEL_REACH = 3.4;
-const CAMERA_DISTANCE = 8.2;
-const CAMERA_HEIGHT = 5.4;
+/**
+ * 第三人称镜头。
+ *
+ * 数值是反复调出来的：镜头压得低、跟得近，人物才占得住画面，
+ * 视线接近平视，房间才有纵深，而不是一张俯视地图。
+ */
+const CAMERA_DISTANCE = 4.6;
+const CAMERA_HEIGHT = 2.55;
+/** 镜头盯着的高度（从脚底算起）：大概在胸口附近。 */
+const CAMERA_LOOK_HEIGHT = 1.5;
+/** 房间层高，跟关卡生成里的墙高保持一致。 */
+const ROOM_HEIGHT = 5;
 /** 相机收敛速度：每秒能追上多少比例的差距。
  * 用「每秒比例」而不是「每帧比例」，帧率掉了镜头速度才不会跟着变慢。 */
 const CAMERA_FOLLOW_RATE = 10;
@@ -174,6 +207,33 @@ function makeGlowTexture(): THREE.CanvasTexture {
     return texture;
 }
 
+/** 柔光柱贴图：上下渐隐 + 左右收边，比锥体自然，没有硬边。 */
+function makeShaftTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 128;
+    const context = canvas.getContext("2d");
+    if (context) {
+        const horizontal = context.createLinearGradient(0, 0, 64, 0);
+        horizontal.addColorStop(0, "rgba(255,255,255,0)");
+        horizontal.addColorStop(0.5, "rgba(255,255,255,1)");
+        horizontal.addColorStop(1, "rgba(255,255,255,0)");
+        context.fillStyle = horizontal;
+        context.fillRect(0, 0, 64, 128);
+
+        context.globalCompositeOperation = "destination-in";
+        const vertical = context.createLinearGradient(0, 0, 0, 128);
+        vertical.addColorStop(0, "rgba(255,255,255,1)");
+        vertical.addColorStop(0.55, "rgba(255,255,255,0.35)");
+        vertical.addColorStop(1, "rgba(255,255,255,0)");
+        context.fillStyle = vertical;
+        context.fillRect(0, 0, 64, 128);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+}
+
 function makeShadowTexture(): THREE.CanvasTexture {
     const canvas = document.createElement("canvas");
     canvas.width = 128;
@@ -185,6 +245,48 @@ function makeShadowTexture(): THREE.CanvasTexture {
         gradient.addColorStop(1, "rgba(0,0,0,0)");
         context.fillStyle = gradient;
         context.fillRect(0, 0, 128, 128);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+}
+
+/**
+ * 弹跳板顶面贴图：同心环 + 朝上的箭头。
+ *
+ * 之前是一块纯色的洋红方块，远看像地上摊了张贴纸，
+ * 换成「能量环 + 箭头」之后一眼就看出这是能踩的机关。
+ */
+function makeBounceTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const context = canvas.getContext("2d");
+    if (context) {
+        context.clearRect(0, 0, 128, 128);
+        context.translate(64, 64);
+        // 三圈能量环：越靠里越亮
+        for (let ring = 0; ring < 3; ring += 1) {
+            const radius = 20 + ring * 16;
+            context.beginPath();
+            context.strokeStyle = `rgba(255, 150, 210, ${0.85 - ring * 0.22})`;
+            context.lineWidth = 5 - ring;
+            context.arc(0, 0, radius, 0, Math.PI * 2);
+            context.stroke();
+        }
+        // 朝上的箭头：告诉玩家「往上踩」
+        context.strokeStyle = "rgba(255, 226, 245, 0.95)";
+        context.lineWidth = 6;
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        for (let arrow = 0; arrow < 2; arrow += 1) {
+            const offset = 4 + arrow * 13;
+            context.beginPath();
+            context.moveTo(-11, 12 - offset);
+            context.lineTo(0, 2 - offset);
+            context.lineTo(11, 12 - offset);
+            context.stroke();
+        }
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -212,74 +314,113 @@ function roundRectPath(
     context.closePath();
 }
 
-const KIND_LABEL: Record<Typing3DItem["kind"], string> = {
-    zh: "中文",
-    en: "英文",
-    code: "代码",
-    sym: "符号",
+/**
+ * 面板的版式。
+ *
+ * 画布比例必须跟屏幕几何一致，不然字会被拉扁 —— 线索碑是竖屏，
+ * 解密台是接近方形的横屏，训练碑是宽横幅。
+ */
+type PanelShape = "clue" | "decrypt" | "train";
+
+const PANEL_CANVAS: Record<PanelShape, [number, number]> = {
+    clue: [560, 400],
+    decrypt: [1024, 570],
+    train: [1024, 352],
 };
 
-/** 把题目画到画布上，贴到面板的全息屏里。 */
+/** 把面板内容画到画布上，贴到全息屏里。 */
 function paintPanelTexture(
-    item: Typing3DItem,
+    content: PanelContent,
     pinyinMode: boolean,
     solved: boolean,
+    shape: PanelShape = "train",
 ): THREE.CanvasTexture {
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 320;
+    const [width, height] = PANEL_CANVAS[shape];
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext("2d");
     if (context) {
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.textAlign = "center";
         context.textBaseline = "middle";
 
-        // 左上角的「打字」标记：远远就能认出这是答题面板。
-        // 字号给到 60px（占画面高度五分之一），再垫一层深色底 + 发光边，
-        // 站在房间另一头也能一眼认出，不会只剩一个模糊的方块。
+        const scale = height / 352;
+        const tint = content.tint ?? "rgba(126,249,228,0.8)";
+
+        // 左上角的角标：远远就能认出这块面板是什么。
         context.save();
         context.textAlign = "left";
         context.textBaseline = "middle";
-        context.font = '700 60px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif';
-        const badgeText = "打字";
-        const badgeWidth = context.measureText(badgeText).width + 52;
-        const badgeHeight = 88;
-        context.shadowColor = solved ? "rgba(141,255,192,0.85)" : "rgba(126,249,228,0.8)";
-        context.shadowBlur = 26;
-        roundRectPath(context, 30, 16, badgeWidth, badgeHeight, 18);
+        const badgeFont = Math.round(56 * scale);
+        context.font = `700 ${badgeFont}px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif`;
+        const badgeText = content.badge;
+        const badgeWidth = context.measureText(badgeText).width + 44 * scale;
+        const badgeHeight = 78 * scale;
+        const badgeX = 26 * scale;
+        const badgeY = 14 * scale;
+        context.shadowColor = solved ? "rgba(141,255,192,0.85)" : tint;
+        context.shadowBlur = 26 * scale;
+        roundRectPath(context, badgeX, badgeY, badgeWidth, badgeHeight, 16 * scale);
         context.fillStyle = solved ? "rgba(20,86,58,0.92)" : "rgba(10,38,52,0.92)";
         context.fill();
         context.shadowBlur = 0;
-        roundRectPath(context, 30, 16, badgeWidth, badgeHeight, 18);
-        context.strokeStyle = solved ? "rgba(141,255,192,0.95)" : "rgba(126,249,228,0.9)";
-        context.lineWidth = 4;
+        roundRectPath(context, badgeX, badgeY, badgeWidth, badgeHeight, 16 * scale);
+        context.strokeStyle = solved ? "rgba(141,255,192,0.95)" : tint;
+        context.lineWidth = 4 * scale;
         context.stroke();
-        context.fillStyle = solved ? "#8dffc0" : "#9ef7e6";
-        context.fillText(badgeText, 56, 60);
+        context.fillStyle = solved ? "#8dffc0" : "#eafff6";
+        context.fillText(badgeText, badgeX + 24 * scale, badgeY + badgeHeight / 2);
         context.restore();
 
-        const showPinyin = item.kind === "zh" && Boolean(item.pinyin);
-        const mainText = pinyinMode && showPinyin ? (item.pinyin as string) : item.text;
-        const fontSize = mainText.length > 14 ? 60 : mainText.length > 9 ? 74 : 92;
+        const showPinyin = Boolean(content.pinyin);
+        const mainText = pinyinMode && showPinyin ? (content.pinyin as string) : content.text;
+        const maxChars = Math.max(4, Math.floor((canvas.width - 80 * scale) / (60 * scale)));
+        const fontSize =
+            (mainText.length > maxChars ? 54 : mainText.length > maxChars * 0.7 ? 68 : 84) *
+            scale;
 
         context.fillStyle = solved ? "#8dffc0" : "#ffffff";
         context.font = `600 ${fontSize}px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif`;
-        context.fillText(mainText, canvas.width / 2, 168, 940);
+
+        const hasRows = Boolean(content.rows && content.rows.length);
+        // 主标题的位置：解密台的清单从角标下方开始，标题让位。
+        const mainY = hasRows ? 116 * scale : (showPinyin ? 168 : 200) * scale;
+        context.fillText(mainText, canvas.width / 2, mainY, canvas.width - 60 * scale);
 
         if (showPinyin) {
             context.fillStyle = solved ? "#63e8a2" : "#86f7e6";
-            context.font = '400 44px "Segoe UI", "Microsoft YaHei", sans-serif';
-            const hint = pinyinMode ? item.text : (item.pinyin as string);
-            context.fillText(hint, canvas.width / 2, 240, 900);
+            context.font = `400 ${40 * scale}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+            const hint = pinyinMode ? content.text : (content.pinyin as string);
+            context.fillText(hint, canvas.width / 2, mainY + 60 * scale, canvas.width - 70 * scale);
         }
 
-        context.fillStyle = "rgba(200,215,245,0.9)";
-        context.font = '400 32px "Microsoft YaHei", sans-serif';
-        context.fillText(
-            `${KIND_LABEL[item.kind]} · 难度 ${"★".repeat(item.tier)}`,
-            canvas.width / 2,
-            292,
-        );
+        // 解密台：把乱序线索一行行列出来，玩家要自己排出先后。
+        if (hasRows) {
+            context.textAlign = "left";
+            const rowSize = Math.min(46 * scale, (height - 200 * scale) / content.rows!.length);
+            context.font = `500 ${rowSize}px "Microsoft YaHei", sans-serif`;
+            const startY = 150 * scale;
+            content.rows!.forEach((row, index) => {
+                const y = startY + index * (rowSize + 14 * scale);
+                context.fillStyle = "rgba(255,215,106,.95)";
+                context.fillText(row.stamp, 90 * scale, y);
+                context.fillStyle = "rgba(240,246,255,.95)";
+                context.fillText(row.text, 250 * scale, y, canvas.width - 290 * scale);
+            });
+        }
+
+        if (content.subtitle) {
+            context.textAlign = "center";
+            context.fillStyle = solved ? "rgba(141,255,192,.95)" : "rgba(255,214,120,.95)";
+            context.font = `600 ${28 * scale}px "Microsoft YaHei", sans-serif`;
+            context.fillText(
+                content.subtitle,
+                canvas.width / 2,
+                height - 30 * scale,
+                canvas.width - 60 * scale,
+            );
+        }
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -302,13 +443,30 @@ export class Typing3DEngine {
 
     private player = new THREE.Group();
     private playerModel = new THREE.Group();
+    /** 四肢的枢轴：走路时绕髋 / 肩摆动。 */
+    private limbs: THREE.Group[] = [];
     private blobShadow: THREE.Mesh | null = null;
 
-    private panelMesh: THREE.Mesh | null = null;
-    private panelTexture: THREE.CanvasTexture | null = null;
-    private panelGlow: THREE.Sprite | null = null;
-    private panelLight: THREE.PointLight | null = null;
-    private panelFloat: THREE.Group | null = null;
+    /** 每一块面板（线索碑 / 训练碑 / 解密台）的视觉件。 */
+    private panelVisuals = new Map<number, PanelVisual>();
+    /** 已经解开的面板。 */
+    private solvedPanels = new Set<number>();
+    /** 档案柱上的指示灯：每归档一条线索亮一盏。 */
+    private archiveLamps: THREE.Mesh[] = [];
+    /** 任务指引标：悬浮在当前目标上方的信标。 */
+    private waypoint = new THREE.Group();
+    private waypointSpin: THREE.Mesh | null = null;
+    private waypointHalo: THREE.Mesh | null = null;
+    private waypointMaterials: THREE.MeshBasicMaterial[] = [];
+    /** 指引标每个材质的基础透明度，淡出时按这个比例缩。 */
+    private waypointOpacityBase: number[] = [];
+    /** 档案柱顶上的光环。 */
+    private archiveHalo: THREE.Mesh | null = null;
+    /** 解密台上的悬浮环和线索盘。 */
+    private decryptRing: THREE.Mesh | null = null;
+    private decryptDisc: THREE.Mesh | null = null;
+    /** 线索碑连向档案柱的光束。 */
+    private clueBeams: Array<{ mesh: THREE.Mesh; panelId: number }> = [];
     private doorSlab: THREE.Mesh | null = null;
     private doorPortal: THREE.Mesh | null = null;
 
@@ -335,6 +493,8 @@ export class Typing3DEngine {
     private disposed = false;
     private frame = 0;
     private nearPanelId: number | null = null;
+    /** 最近那块面板的类型：线索 / 训练 / 解密。 */
+    private nearPanelKind: PanelSpec["kind"] | null = null;
     private debugSample: number[] | null = null;
 
     // 出生点选择：地面光环 / 光柱 / 名字牌，外加一台俯视镜头
@@ -368,6 +528,8 @@ export class Typing3DEngine {
     private readonly floorTexture = makeFloorTexture();
     private readonly glowTexture = makeGlowTexture();
     private readonly shadowTexture = makeShadowTexture();
+    private readonly shaftTexture = makeShaftTexture();
+    private readonly bounceTexture = makeBounceTexture();
 
     constructor(container: HTMLElement, callbacks: EngineCallbacks) {
         this.container = container;
@@ -380,6 +542,7 @@ export class Typing3DEngine {
 
         this.scene.add(this.levelGroup);
         this.buildPlayer();
+        this.buildWaypoint();
 
         const hemisphere = new THREE.HemisphereLight(0x9fb8ff, 0x2b2118, 0.95);
         this.scene.add(hemisphere);
@@ -405,6 +568,19 @@ export class Typing3DEngine {
         if (process.env.NODE_ENV === "production") return;
         (window as unknown as { __typing3d?: unknown }).__typing3d = {
             panel: () => this.layout?.panels[0] ?? null,
+            /** 全部面板（验收脚本按 kind 找线索碑 / 解密台）。 */
+            panels: () => this.layout?.panels ?? [],
+            /** 线索碑面板。 */
+            cluePanels: () =>
+                (this.layout?.panels ?? []).filter((panel) => panel.kind === "clue"),
+            /** 解密台面板。 */
+            decryptPanel: () =>
+                (this.layout?.panels ?? []).find((panel) => panel.kind === "decrypt") ?? null,
+            /** 训练碑面板。 */
+            trainPanel: () =>
+                (this.layout?.panels ?? []).find((panel) => panel.kind === "train") ?? null,
+            /** 档案柱位置。 */
+            archive: () => this.layout?.archive ?? null,
             door: () => this.layout?.door ?? null,
             player: () => ({
                 x: this.position.x,
@@ -418,6 +594,40 @@ export class Typing3DEngine {
             collected: () => Array.from(this.collectedEggs),
             input: () => ({ ...this.input }),
             yaw: () => this.yaw,
+            /** 相机位置（验收脚本排查构图用）。 */
+            camera: () => ({
+                x: this.camera.position.x,
+                y: this.camera.position.y,
+                z: this.camera.position.z,
+            }),
+            /** 任务指引标当前指向哪里（验收脚本核对目标用）。 */
+            waypoint: () => ({
+                x: this.waypoint.position.x,
+                z: this.waypoint.position.z,
+                visible: this.waypoint.visible,
+            }),
+            /** 从屏幕坐标打一条射线，报打到了什么（排查画面里的怪东西用）。 */
+            probe: (sx: number, sy: number) => {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                const ndc = new THREE.Vector2(
+                    ((sx - rect.left) / rect.width) * 2 - 1,
+                    -((sy - rect.top) / rect.height) * 2 + 1,
+                );
+                const ray = new THREE.Raycaster();
+                ray.setFromCamera(ndc, this.camera);
+                return ray
+                    .intersectObjects(this.scene.children, true)
+                    .slice(0, 6)
+                    .map((hit) => ({
+                        type: hit.object.type,
+                        geometry: (hit.object as THREE.Mesh).geometry?.type ?? "-",
+                        distance: Math.round(hit.distance * 10) / 10,
+                        point: hit.point.toArray().map((value) => Math.round(value * 10) / 10),
+                        color:
+                            ((hit.object as THREE.Mesh)?.material as THREE.MeshBasicMaterial)
+                                ?.color?.getHexString?.() ?? "-",
+                    }));
+            },
             teleport: (x: number, z: number) => {
                 this.position.set(x, 0, z);
                 this.velocity.set(0, 0, 0);
@@ -436,6 +646,25 @@ export class Typing3DEngine {
                 this.yaw = Math.atan2(-(x - this.position.x), -(z - this.position.z));
             },
             doorOpen: () => this.doorOpen,
+            /** 直接开门（自动化验收用）。 */
+            openDoor: () => this.openDoor(),
+            /** 直接打开某块面板（自动化验收用，走的是和点面板同一条路）。 */
+            openPanel: (panelId: number) => this.callbacks.onPanelClick?.(panelId),
+            /** 已解开的面板编号（自动化验收用）。 */
+            solvedPanels: () => Array.from(this.solvedPanels),
+            /** 把面板编号投影到屏幕坐标，验收脚本好直接点上去。 */
+            panelScreenPos: (panelId: number) => {
+                const visual = this.panelVisuals.get(panelId);
+                if (!visual) return null;
+                const vector = new THREE.Vector3();
+                visual.screen.getWorldPosition(vector);
+                vector.project(this.camera);
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                return {
+                    x: rect.left + ((vector.x + 1) / 2) * rect.width,
+                    y: rect.top + ((1 - vector.y) / 2) * rect.height,
+                };
+            },
             sample: () => this.debugSample,
             spawns: () => this.spawnOptions,
             selectedSpawn: () => this.selectedSpawn,
@@ -509,9 +738,13 @@ export class Typing3DEngine {
             return;
         }
 
-        if (this.panelMesh) {
-            const hits = raycaster.intersectObject(this.panelMesh, true);
-            if (hits.length) this.callbacks.onPanelClick?.();
+        // 挨个试每块面板的屏幕：命中哪块就报哪块的编号
+        for (const [panelId, visual] of this.panelVisuals) {
+            const hits = raycaster.intersectObject(visual.screen, true);
+            if (hits.length) {
+                this.callbacks.onPanelClick?.(panelId);
+                return;
+            }
         }
     }
 
@@ -587,24 +820,48 @@ export class Typing3DEngine {
 
     setPinyinMode(enabled: boolean): void {
         this.pinyinMode = enabled;
-        if (this.item && this.panelMesh && this.panelTexture) {
-            this.panelTexture.dispose();
-            const next = paintPanelTexture(this.item, this.pinyinMode, this.doorOpen);
-            this.panelTexture = next;
-            const material = this.panelMesh.material as THREE.MeshBasicMaterial;
+        // 所有面板都要跟着换：线索碑、解密台、训练碑
+        this.panelVisuals.forEach((visual, panelId) => {
+            const next = paintPanelTexture(
+                visual.content,
+                this.pinyinMode,
+                this.solvedPanels.has(panelId),
+                visual.shape,
+            );
+            visual.texture.dispose();
+            visual.texture = next;
+            const material = visual.screen.material as THREE.MeshBasicMaterial;
             material.map = next;
             material.needsUpdate = true;
-        }
+        });
     }
 
-    /** 载入新关卡：重建场景并把玩家放回出生点。 */
-    loadLevel(layout: LevelLayout, item: Typing3DItem): void {
+    /**
+     * 载入新关卡：重建场景并把玩家放回出生点。
+     *
+     * contents 是每块面板要显示的内容（线索碑 / 训练碑 / 解密台各一份）。
+     */
+    loadLevel(
+        layout: LevelLayout,
+        item: Typing3DItem,
+        contents?: Map<number, PanelContent>,
+    ): void {
         this.layout = layout;
         this.item = item;
         this.doorOpen = false;
         this.doorProgress = 0;
         this.doorConsumed = false;
         this.nearPanelId = null;
+        this.nearPanelKind = null;
+        this.panelVisuals.clear();
+        this.solvedPanels.clear();
+        this.archiveLamps = [];
+        this.clueBeams = [];
+        this.archiveHalo = null;
+        this.decryptRing = null;
+        this.decryptDisc = null;
+        this.doorSlab = null;
+        this.doorPortal = null;
         this.hideSpawnMarkers();
         this.overviewMode = false;
 
@@ -617,18 +874,32 @@ export class Typing3DEngine {
         this.bouncePads = [];
 
         this.scene.background = makeGradientTexture(
-            new THREE.Color(layout.theme.fog).offsetHSL(0, 0, 0.08).getHex(),
+            layout.theme.sky ?? new THREE.Color(layout.theme.fog).offsetHSL(0, 0, 0.08).getHex(),
             0x05060f,
         );
-        this.scene.fog = new THREE.Fog(layout.theme.fog, 34, 130);
+        // 雾的远近基本是固定值，不跟着房间放大：
+        // 后期的房间特别大，靠雾把远角压暗，空间才不会显得空旷。
+        const span = Math.max(layout.width, layout.depth);
+        this.scene.fog = new THREE.Fog(
+            layout.theme.fog,
+            Math.min(12, span * 0.38),
+            Math.min(58, span * 1.7),
+        );
 
         this.buildFloor(layout);
+        this.buildCeiling(layout);
         this.buildBoxes(layout);
         this.buildBraziers(layout);
         this.buildPlatforms(layout);
         this.buildEasterEggs(layout);
-        this.buildPanel(layout, item);
+        this.buildProps(layout);
+        // 纯练习房间没有线索，也就不需要档案柱
+        if (layout.panels.some((panel) => panel.kind === "clue")) {
+            this.buildArchive(layout);
+        }
+        this.buildPanels(layout, contents ?? new Map());
         this.buildDoor(layout);
+        this.buildCorridor(layout);
         this.levelGroup.updateMatrixWorld(true);
 
         this.position.set(layout.spawn.x, 0, layout.spawn.z);
@@ -639,12 +910,16 @@ export class Typing3DEngine {
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.bounceArmed = true;
-        // 一进场就朝着答题面板，玩家一眼能看见目标
-        const panel = layout.panels[0];
-        this.yaw = Math.atan2(
-            -(panel.x - layout.spawn.x),
-            -(panel.z - layout.spawn.z),
-        );
+        // 一进场就朝着第一块线索碑，玩家一眼能看见目标
+        const panel = layout.panels.find((item2) => item2.kind === "clue") ?? layout.panels[0];
+        if (panel) {
+            this.yaw = Math.atan2(
+                -(panel.x - layout.spawn.x),
+                -(panel.z - layout.spawn.z),
+            );
+        }
+        // 人物模型正面是局部 -Z，模型角度跟 yaw 一致才不会背对镜头
+        this.playerModel.rotation.y = this.yaw;
         this.pitch = -0.16;
         this.player.position.copy(this.position);
         this.levelGroup.add(this.player);
@@ -839,6 +1114,90 @@ export class Typing3DEngine {
         this.levelGroup.add(base);
     }
 
+    /**
+     * 天花板、灯槽和墙面腰线。
+     *
+     * 房间以前是敞顶的，抬头只有一片黑天空，看着像个空盒子。
+     * 天花板用单面材质（法线朝下），镜头升到它上面时会被背面剔除掉，不会挡视线；
+     * 光柱是加色混合的锥体，不额外加光源，省性能。
+     */
+    private buildCeiling(layout: LevelLayout): void {
+        const halfWidth = layout.width / 2;
+        const halfDepth = layout.depth / 2;
+
+        const ceiling = new THREE.Mesh(
+            new THREE.PlaneGeometry(layout.width + 2, layout.depth + 2),
+            new THREE.MeshStandardMaterial({
+                color: new THREE.Color(layout.theme.wall).offsetHSL(0, 0, -0.18),
+                emissive: new THREE.Color(layout.theme.glow),
+                emissiveIntensity: 0.05,
+                roughness: 0.95,
+                side: THREE.FrontSide,
+            }),
+        );
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.y = ROOM_HEIGHT;
+        this.levelGroup.add(ceiling);
+
+        // 三排灯槽，位置错开一点，别像格子一样死板
+        for (let index = 0; index < 3; index += 1) {
+            const z = -halfDepth + (layout.depth * (index + 1)) / 4;
+            const x = (index - 1) * layout.width * 0.22;
+            const strip = new THREE.Mesh(
+                new THREE.BoxGeometry(layout.width * 0.36, 0.1, 0.5),
+                new THREE.MeshBasicMaterial({ color: layout.theme.glow }),
+            );
+            strip.position.set(x, ROOM_HEIGHT - 0.12, z);
+            this.levelGroup.add(strip);
+
+            // 柔光柱：两张交叉的贴图面。转一圈看总有一张正对镜头，
+            // 而且没有锥体那种硬邦邦的三角形轮廓。
+            const shaftMaterial = new THREE.MeshBasicMaterial({
+                map: this.shaftTexture,
+                color: layout.theme.glow,
+                transparent: true,
+                opacity: 0.3,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                side: THREE.DoubleSide,
+            });
+            for (const angle of [0, Math.PI / 2]) {
+                const shaft = new THREE.Mesh(
+                    new THREE.PlaneGeometry(3, ROOM_HEIGHT - 0.5),
+                    shaftMaterial,
+                );
+                shaft.position.set(x, (ROOM_HEIGHT - 0.5) / 2, z);
+                shaft.rotation.y = angle;
+                this.levelGroup.add(shaft);
+            }
+        }
+
+        // 墙脚的应急灯带：给房间一圈轮廓。放低一点，
+        // 放高了正好横在视线高度上，像屏幕上的条纹。
+        const trimMaterial = new THREE.MeshBasicMaterial({
+            color: layout.theme.accent,
+            transparent: true,
+            opacity: 0.3,
+        });
+        const addTrim = (x: number, z: number, width: number, depth: number) => {
+            if (width <= 0.2) return;
+            const line = new THREE.Mesh(
+                new THREE.BoxGeometry(width, 0.07, depth),
+                trimMaterial,
+            );
+            // 贴地高度：放在墙腰会横穿画面，看着像屏幕上的条纹
+            line.position.set(x, 0.12, z);
+            this.levelGroup.add(line);
+        };
+        const doorLeft = layout.door.x - layout.door.width / 2;
+        const doorRight = layout.door.x + layout.door.width / 2;
+        addTrim(((-halfWidth + 0.12) + (doorLeft - 0.4)) / 2, halfDepth - 0.12, doorLeft - 0.4 + halfWidth - 0.12, 0.08);
+        addTrim((doorRight + 0.4 + halfWidth - 0.12) / 2, halfDepth - 0.12, halfWidth - 0.12 - (doorRight + 0.4), 0.08);
+        addTrim(0, -halfDepth + 0.12, layout.width - 0.6, 0.08);
+        addTrim(-halfWidth + 0.12, 0, 0.08, layout.depth - 0.6);
+        addTrim(halfWidth - 0.12, 0, 0.08, layout.depth - 0.6);
+    }
+
     private buildBoxes(layout: LevelLayout): void {
         const wallMaterial = new THREE.MeshStandardMaterial({
             color: new THREE.Color(layout.theme.wall).offsetHSL(0, 0, 0.1),
@@ -865,6 +1224,9 @@ export class Typing3DEngine {
             this.levelGroup.add(mesh);
             this.blockers.push(mesh);
 
+            // 墙顶不再加压条：有天花板以后墙顶看不见了，
+            // 而压条在镜头贴墙升高的时候会被拉成横穿画面的亮条。
+            if (box.kind === "wall") continue;
             const trim = new THREE.Mesh(
                 new THREE.BoxGeometry(box.width + 0.05, 0.1, box.depth + 0.05),
                 trimMaterial,
@@ -917,11 +1279,30 @@ export class Typing3DEngine {
             group.add(base);
 
             const glow = new THREE.Mesh(
-                new THREE.BoxGeometry(pad.width * 0.78, 0.1, pad.depth * 0.78),
-                new THREE.MeshBasicMaterial({ color: 0xff7ad9, transparent: true }),
+                new THREE.PlaneGeometry(pad.width * 0.9, pad.depth * 0.9),
+                // 顶面用画好的「能量环 + 箭头」，比一块纯色方块更像机关
+                new THREE.MeshBasicMaterial({
+                    map: this.bounceTexture,
+                    transparent: true,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending,
+                }),
             );
-            glow.position.y = pad.height + 0.05;
+            glow.rotation.x = -Math.PI / 2;
+            glow.position.y = pad.height + 0.04;
             group.add(glow);
+
+            // 底座边缘一圈冷光，让板子在暗房间里也能被认出来
+            const rim = new THREE.Mesh(
+                new THREE.BoxGeometry(pad.width + 0.12, 0.06, pad.depth + 0.12),
+                new THREE.MeshBasicMaterial({
+                    color: 0xc060a0,
+                    transparent: true,
+                    opacity: 0.5,
+                }),
+            );
+            rim.position.y = pad.height - 0.02;
+            group.add(rim);
 
             group.position.set(pad.x, 0, pad.z);
             this.levelGroup.add(group);
@@ -1043,39 +1424,115 @@ export class Typing3DEngine {
         }
     }
 
-    private buildPanel(layout: LevelLayout, item: Typing3DItem): void {
-        const panel = layout.panels[0];
+    /** 把房间里的所有面板建出来：线索碑、训练碑、解密台。 */
+    private buildPanels(layout: LevelLayout, contents: Map<number, PanelContent>): void {
+        for (const panel of layout.panels) {
+            const content = contents.get(panel.id);
+            if (content) this.buildPanel(layout, panel, content);
+        }
+    }
+
+    private buildPanel(layout: LevelLayout, panel: PanelSpec, content: PanelContent): void {
         const group = new THREE.Group();
         group.position.set(panel.x, 0, panel.z);
         group.rotation.y = panel.rotation;
 
+        // 三种面板各有各的配色：线索青、训练琥珀、解密金。
+        const isClue = panel.kind === "clue";
+        const isDecrypt = panel.kind === "decrypt";
+        const accent = isDecrypt ? 0xffd76a : isClue ? layout.theme.accent : 0xffb347;
+        const glowColor = isDecrypt ? 0xffe9a8 : isClue ? layout.theme.glow : 0xffd9a0;
+
         const pedestal = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.62, 0.82, 0.62, 18),
+            isDecrypt
+                ? new THREE.CylinderGeometry(1.15, 1.25, 0.24, 24)
+                : isClue
+                  ? new THREE.CylinderGeometry(0.5, 0.68, 0.5, 16)
+                  : new THREE.CylinderGeometry(0.62, 0.82, 0.62, 18),
             new THREE.MeshStandardMaterial({ color: 0x1d2440, roughness: 0.65 }),
         );
-        pedestal.position.y = 0.31;
+        pedestal.position.y = isDecrypt ? 0.95 : isClue ? 0.25 : 0.31;
         group.add(pedestal);
         // 底座也算障碍，相机别钻进模型里
         this.blockers.push(pedestal);
 
+        // 线索碑：一根窄高的碑身，顶上浮着档案屏。
+        if (isClue) {
+            const shaft = new THREE.Mesh(
+                new THREE.BoxGeometry(0.46, 1.9, 0.46),
+                new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(layout.theme.wall).offsetHSL(0, 0, 0.1),
+                    roughness: 0.8,
+                }),
+            );
+            shaft.position.y = 1.2;
+            group.add(shaft);
+            this.blockers.push(shaft);
+
+            const cap = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.36, 0.46, 0.16, 16),
+                new THREE.MeshStandardMaterial({
+                    color: accent,
+                    emissive: new THREE.Color(accent),
+                    emissiveIntensity: 0.5,
+                    roughness: 0.4,
+                }),
+            );
+            cap.position.y = 2.2;
+            group.add(cap);
+        }
+
+        // 解密台：三条腿撑起一张圆桌，桌面上悬着线索盘。
+        if (isDecrypt) {
+            for (let leg = 0; leg < 3; leg += 1) {
+                const angle = (leg / 3) * Math.PI * 2;
+                const pillar = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.09, 0.09, 0.9, 10),
+                    new THREE.MeshStandardMaterial({ color: 0x1d2440, roughness: 0.6 }),
+                );
+                pillar.position.set(Math.cos(angle) * 0.72, 0.45, Math.sin(angle) * 0.72);
+                group.add(pillar);
+            }
+        }
+
         const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.68, 0.05, 8, 26),
+            new THREE.TorusGeometry(isDecrypt ? 1.16 : 0.68, 0.05, 8, 26),
             new THREE.MeshStandardMaterial({
-                color: layout.theme.accent,
-                emissive: new THREE.Color(layout.theme.accent),
+                color: accent,
+                emissive: new THREE.Color(accent),
                 emissiveIntensity: 0.85,
                 roughness: 0.35,
             }),
         );
         ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.64;
+        ring.position.y = isDecrypt ? 1.1 : isClue ? 0.52 : 0.64;
         group.add(ring);
+        if (isDecrypt) this.decryptRing = ring;
+
+        // 解密台：桌面上悬浮的线索盘，还没就绪时是暗的。
+        if (isDecrypt) {
+            const disc = new THREE.Mesh(
+                new THREE.CircleGeometry(1.0, 40),
+                new THREE.MeshBasicMaterial({
+                    color: 0xffd76a,
+                    transparent: true,
+                    opacity: 0.12,
+                    side: THREE.DoubleSide,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                }),
+            );
+            disc.rotation.x = -Math.PI / 2;
+            disc.position.y = 1.12;
+            group.add(disc);
+            this.decryptDisc = disc;
+        }
 
         // 站位圈：告诉玩家「站这儿答题」
         const pad = new THREE.Mesh(
             new THREE.TorusGeometry(1.45, 0.045, 8, 44),
             new THREE.MeshBasicMaterial({
-                color: layout.theme.glow,
+                color: glowColor,
                 transparent: true,
                 opacity: 0.55,
                 blending: THREE.AdditiveBlending,
@@ -1086,16 +1543,22 @@ export class Typing3DEngine {
         pad.position.set(0, 0.03, 1.5);
         group.add(pad);
 
-        const texture = paintPanelTexture(item, this.pinyinMode, false);
-        this.panelTexture = texture;
+        const shape: PanelShape =
+            panel.kind === "clue" ? "clue" : panel.kind === "decrypt" ? "decrypt" : "train";
+        const texture = paintPanelTexture(content, this.pinyinMode, false, shape);
 
         // 面板本体（屏幕 / 光晕 / 灯光）挂在一个浮动节点上，整体微微上下浮动
         const floatGroup = new THREE.Group();
         group.add(floatGroup);
-        this.panelFloat = floatGroup;
+
+        // 线索碑的屏小而竖，解密台的盘是横的，训练碑保持原来的横幅。
+        const screenWidth = isClue ? 2.1 : isDecrypt ? 3.6 : 4.2;
+        const screenHeight = isClue ? 1.5 : isDecrypt ? 2.0 : 1.44;
+        const screenY = isClue ? 3.05 : isDecrypt ? 2.5 : 2.15;
+        const screenTilt = 0;
 
         const back = new THREE.Mesh(
-            new THREE.PlaneGeometry(4.6, 1.72),
+            new THREE.PlaneGeometry(screenWidth + 0.4, screenHeight + 0.14),
             new THREE.MeshBasicMaterial({
                 color: 0x0a1024,
                 transparent: true,
@@ -1103,53 +1566,272 @@ export class Typing3DEngine {
                 depthWrite: false,
             }),
         );
-        back.position.set(0, 2.15, -0.04);
+        back.position.set(0, screenY, -0.04);
+        back.rotation.x = screenTilt;
         floatGroup.add(back);
 
         const screen = new THREE.Mesh(
-            new THREE.PlaneGeometry(4.2, 1.32),
+            new THREE.PlaneGeometry(screenWidth, screenHeight),
             new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
         );
-        screen.position.set(0, 2.15, 0.02);
+        screen.position.set(0, screenY, 0.02);
+        screen.rotation.x = screenTilt;
         floatGroup.add(screen);
-        this.panelMesh = screen;
 
         const glow = new THREE.Sprite(
             new THREE.SpriteMaterial({
                 map: this.glowTexture,
-                color: layout.theme.glow,
+                color: glowColor,
                 transparent: true,
-                opacity: 0.4,
+                opacity: isDecrypt ? 0.28 : 0.4,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
             }),
         );
-        glow.position.set(0, 2.1, 0);
-        glow.scale.set(5.4, 2.6, 1);
+        glow.position.set(0, screenY - 0.05, 0);
+        glow.scale.set(screenWidth * 1.3, screenHeight * 1.8, 1);
         floatGroup.add(glow);
-        this.panelGlow = glow;
 
-        const light = new THREE.PointLight(layout.theme.accent, 16, 13, 2);
-        light.position.set(0, 2.2, 0.9);
+        const light = new THREE.PointLight(accent, isClue ? 10 : 16, 13, 2);
+        light.position.set(0, screenY, isDecrypt ? 0.9 : 0.6);
         floatGroup.add(light);
-        this.panelLight = light;
 
         // 光柱：远远就能看见这一关要答的面板（做细，别挡住视线）
-        const beacon = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.1, 0.3, 9, 12, 1, true),
+        if (!isDecrypt) {
+            const beacon = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.09, 0.26, isClue ? 6.4 : 9, 12, 1, true),
+                new THREE.MeshBasicMaterial({
+                    color: glowColor,
+                    transparent: true,
+                    opacity: isClue ? 0.1 : 0.13,
+                    side: THREE.DoubleSide,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                }),
+            );
+            beacon.position.set(0, isClue ? 5.2 : 6.6, 0);
+            group.add(beacon);
+        }
+
+        this.levelGroup.add(group);
+        this.panelVisuals.set(panel.id, {
+            group,
+            float: floatGroup,
+            screen,
+            texture,
+            glow,
+            light,
+            ring,
+            content,
+            kind: panel.kind,
+            shape,
+        });
+    }
+
+    /**
+     * 档案柱：房间中央的归档塔。
+     *
+     * 每归档一条线索，柱子上就亮一盏灯；全部亮起时，柱顶的光环转起来，
+     * 告诉玩家「可以解密了」。
+     */
+    private buildArchive(layout: LevelLayout): void {
+        const group = new THREE.Group();
+        group.position.set(layout.archive.x, 0, layout.archive.z);
+
+        const column = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.5, 0.66, 4.4, 16),
+            new THREE.MeshStandardMaterial({
+                color: new THREE.Color(layout.theme.wall).offsetHSL(0, 0, 0.06),
+                roughness: 0.82,
+            }),
+        );
+        column.position.y = 2.2;
+        group.add(column);
+        this.blockers.push(column);
+
+        const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.95, 1.1, 0.34, 20),
+            new THREE.MeshStandardMaterial({ color: 0x141a33, roughness: 0.9 }),
+        );
+        base.position.y = 0.17;
+        group.add(base);
+
+        // 指示灯：一条线索一盏
+        const clueCount = layout.panels.filter((panel) => panel.kind === "clue").length;
+        for (let index = 0; index < clueCount; index += 1) {
+            const lamp = new THREE.Mesh(
+                new THREE.SphereGeometry(0.14, 12, 10),
+                new THREE.MeshStandardMaterial({
+                    color: 0x2a3358,
+                    emissive: new THREE.Color(layout.theme.accent),
+                    emissiveIntensity: 0,
+                    roughness: 0.4,
+                }),
+            );
+            lamp.position.set(0, 1.1 + index * 0.62, 0.62);
+            group.add(lamp);
+            this.archiveLamps.push(lamp);
+        }
+
+        const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(1.15, 0.06, 8, 40),
             new THREE.MeshBasicMaterial({
                 color: layout.theme.glow,
                 transparent: true,
-                opacity: 0.13,
-                side: THREE.DoubleSide,
+                opacity: 0.5,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
             }),
         );
-        beacon.position.set(0, 6.6, 0);
-        group.add(beacon);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 4.7;
+        group.add(halo);
+        this.archiveHalo = halo;
+
+        const light = new THREE.PointLight(layout.theme.accent, 6, 12, 2);
+        light.position.set(0, 4.2, 0);
+        group.add(light);
 
         this.levelGroup.add(group);
+    }
+
+    /** 家具：让房间看着像个地方，而不是个空盒子。 */
+    private buildProps(layout: LevelLayout): void {
+        const wallColor = new THREE.Color(layout.theme.wall);
+
+        for (const prop of layout.props ?? []) {
+            const group = new THREE.Group();
+            group.position.set(prop.x, 0, prop.z);
+            group.rotation.y = prop.rotation;
+
+            if (prop.kind === "shelf") {
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(prop.width, prop.height, prop.depth),
+                    new THREE.MeshStandardMaterial({ color: wallColor.clone().offsetHSL(0, 0, -0.06), roughness: 0.9 }),
+                );
+                body.position.y = prop.height / 2;
+                group.add(body);
+                this.blockers.push(body);
+                // 三层档案盒
+                for (let row = 0; row < 3; row += 1) {
+                    for (let slot = 0; slot < 4; slot += 1) {
+                        const box = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.5, 0.44, 0.5),
+                            new THREE.MeshStandardMaterial({
+                                color: new THREE.Color(layout.theme.accent).offsetHSL(0, 0, -0.42 + row * 0.08),
+                                roughness: 0.85,
+                            }),
+                        );
+                        box.position.set(
+                            -prop.width / 2 + 0.5 + slot * (prop.width / 4.4),
+                            0.7 + row * 0.92,
+                            prop.depth / 2 + 0.12,
+                        );
+                        group.add(box);
+                    }
+                }
+            } else if (prop.kind === "cabinet") {
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(prop.width, prop.height, prop.depth),
+                    new THREE.MeshStandardMaterial({ color: wallColor.clone().offsetHSL(0, 0, 0.04), roughness: 0.85 }),
+                );
+                body.position.y = prop.height / 2;
+                group.add(body);
+                this.blockers.push(body);
+                for (let drawer = 0; drawer < 4; drawer += 1) {
+                    const line = new THREE.Mesh(
+                        new THREE.BoxGeometry(prop.width * 0.86, 0.05, 0.06),
+                        new THREE.MeshStandardMaterial({ color: 0x0d1226, roughness: 0.9 }),
+                    );
+                    line.position.set(0, 0.45 + drawer * 0.55, prop.depth / 2 + 0.02);
+                    group.add(line);
+                }
+            } else if (prop.kind === "desk") {
+                const top = new THREE.Mesh(
+                    new THREE.BoxGeometry(prop.width, 0.12, prop.depth),
+                    new THREE.MeshStandardMaterial({ color: 0x2b3352, roughness: 0.7 }),
+                );
+                top.position.y = prop.height;
+                group.add(top);
+                this.blockers.push(top);
+                for (const side of [-1, 1]) {
+                    const leg = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.12, prop.height, 0.12),
+                        new THREE.MeshStandardMaterial({ color: 0x1b2140, roughness: 0.8 }),
+                    );
+                    leg.position.set(side * (prop.width / 2 - 0.14), prop.height / 2, 0);
+                    group.add(leg);
+                }
+                // 桌上摊着几页纸
+                const paper = new THREE.Mesh(
+                    new THREE.PlaneGeometry(0.8, 0.6),
+                    new THREE.MeshBasicMaterial({ color: 0xd8dff0, transparent: true, opacity: 0.7 }),
+                );
+                paper.rotation.x = -Math.PI / 2;
+                paper.position.set(0.3, prop.height + 0.08, 0);
+                group.add(paper);
+            } else if (prop.kind === "tank") {
+                const shell = new THREE.Mesh(
+                    new THREE.CylinderGeometry(prop.width / 2, prop.width / 2, prop.height, 18, 1, true),
+                    new THREE.MeshStandardMaterial({
+                        color: layout.theme.accent,
+                        transparent: true,
+                        opacity: 0.24,
+                        side: THREE.DoubleSide,
+                        roughness: 0.2,
+                    }),
+                );
+                shell.position.y = prop.height / 2;
+                group.add(shell);
+                const core = new THREE.Mesh(
+                    new THREE.SphereGeometry(prop.width * 0.3, 14, 12),
+                    new THREE.MeshBasicMaterial({ color: layout.theme.glow, transparent: true, opacity: 0.75 }),
+                );
+                core.position.y = prop.height * 0.55;
+                group.add(core);
+                this.blockers.push(shell);
+            } else if (prop.kind === "pipe") {
+                const pipe = new THREE.Mesh(
+                    new THREE.CylinderGeometry(prop.width / 2, prop.width / 2, prop.depth, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x4a5468, roughness: 0.6, metalness: 0.35 }),
+                );
+                pipe.rotation.x = Math.PI / 2;
+                pipe.position.y = prop.height;
+                group.add(pipe);
+                this.blockers.push(pipe);
+            } else {
+                // 吊灯：从天花板垂下来的一盏灯
+                const cord = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x1b2140, roughness: 0.9 }),
+                );
+                cord.position.y = prop.height + 1.1;
+                group.add(cord);
+                const shade = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.62, 0.55, 16, 1, true),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x2a3358,
+                        emissive: new THREE.Color(layout.theme.accent),
+                        emissiveIntensity: 0.3,
+                        side: THREE.DoubleSide,
+                        roughness: 0.6,
+                    }),
+                );
+                shade.position.y = prop.height + 2.2;
+                group.add(shade);
+                const bulb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.16, 12, 10),
+                    new THREE.MeshBasicMaterial({ color: layout.theme.glow }),
+                );
+                bulb.position.y = prop.height + 2.05;
+                group.add(bulb);
+                const lampLight = new THREE.PointLight(layout.theme.glow, 9, 11, 2);
+                lampLight.position.y = prop.height + 1.9;
+                group.add(lampLight);
+            }
+
+            this.levelGroup.add(group);
+        }
     }
 
     private buildDoor(layout: LevelLayout): void {
@@ -1206,45 +1888,299 @@ export class Typing3DEngine {
         this.levelGroup.add(group);
     }
 
+    /**
+     * 门外的走廊。
+     *
+     * 以前推开门就是黑的，玩家会以为「出门没东西」。这里在门外补一段
+     * 10 米长的短廊，尽头是一扇关着的舱门，灯光一路铺过去，
+     * 推开门能看见「后面还有地方」，而不是虚空。
+     */
+    private buildCorridor(layout: LevelLayout): void {
+        const door = layout.door;
+        const group = new THREE.Group();
+        group.position.set(door.x, 0, door.z);
+        group.rotation.y = door.rotation;
+
+        const length = 10;
+        // 走廊宽度跟门洞一致，正好从墙上的缺口伸出去
+        const width = door.width;
+        const wallMaterial = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(layout.theme.wall).offsetHSL(0, 0, -0.05),
+            roughness: 0.88,
+        });
+        const floorMaterial = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(layout.theme.floor).offsetHSL(0, 0, -0.04),
+            roughness: 0.92,
+        });
+
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.2, length), floorMaterial);
+        floor.position.set(0, -0.1, length / 2 + 0.1);
+        group.add(floor);
+
+        const ceiling = new THREE.Mesh(new THREE.BoxGeometry(width, 0.3, length), wallMaterial);
+        ceiling.position.set(0, 5, length / 2 + 0.1);
+        group.add(ceiling);
+
+        for (const side of [-1, 1]) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, length), wallMaterial);
+            wall.position.set((side * width) / 2, 2.5, length / 2 + 0.1);
+            group.add(wall);
+        }
+
+        // 尽头那扇关着的舱门：给玩家一个「还有下一间」的暗示
+        const farDoor = new THREE.Mesh(
+            new THREE.BoxGeometry(width - 0.9, 4.2, 0.35),
+            new THREE.MeshStandardMaterial({
+                color: 0x2a3152,
+                emissive: new THREE.Color(layout.theme.accent).multiplyScalar(0.16),
+                roughness: 0.6,
+            }),
+        );
+        farDoor.position.set(0, 2.1, length + 0.1);
+        group.add(farDoor);
+
+        // 走廊里的两盏顶灯，把纵深照出来
+        for (let index = 0; index < 2; index += 1) {
+            const z = 3 + index * 4.2;
+            const strip = new THREE.Mesh(
+                new THREE.BoxGeometry(width * 0.5, 0.08, 0.5),
+                new THREE.MeshBasicMaterial({ color: layout.theme.glow }),
+            );
+            strip.position.set(0, 4.85, z);
+            group.add(strip);
+            const light = new THREE.PointLight(layout.theme.glow, 6, 9, 2);
+            light.position.set(0, 4.4, z);
+            group.add(light);
+        }
+
+        this.levelGroup.add(group);
+    }
+
+    /**
+     * 任务指引标：悬浮在当前目标上方的菱形信标。
+     *
+     * 房间越往后越大，光靠「在房间里找到线索碑」这句话人会迷路。
+     * 这个标记穿墙也能看见，是任务系统里常见的目标指示器。
+     */
+    private buildWaypoint(): void {
+        const solid = new THREE.MeshBasicMaterial({
+            color: 0x7ef9e4,
+            transparent: true,
+            opacity: 0.92,
+            depthTest: false,
+            depthWrite: false,
+        });
+        const glow = new THREE.MeshBasicMaterial({
+            color: 0x7ef9e4,
+            transparent: true,
+            opacity: 0.24,
+            depthTest: false,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+        });
+        this.waypointMaterials.push(solid, glow);
+        this.waypointOpacityBase.push(solid.opacity, glow.opacity);
+
+        const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), solid);
+        diamond.position.y = 2.6;
+        diamond.renderOrder = 999;
+        this.waypoint.add(diamond);
+        this.waypointSpin = diamond;
+
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 24), solid);
+        halo.renderOrder = 999;
+        this.waypoint.add(halo);
+        this.waypointHalo = halo;
+
+        const beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.32, 3.4, 12, 1, true),
+            glow,
+        );
+        beam.position.y = 1.7;
+        beam.renderOrder = 998;
+        this.waypoint.add(beam);
+
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.22, 32), glow);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.06;
+        ring.renderOrder = 998;
+        this.waypoint.add(ring);
+
+        this.waypoint.visible = false;
+        this.scene.add(this.waypoint);
+    }
+
+    /** 把指引标挪到当前目标上。 */
+    setWaypoint(x: number, z: number, kind: "clue" | "decrypt" | "door"): void {
+        const color =
+            kind === "decrypt" ? 0xffc46b : kind === "door" ? 0x8affa8 : 0x7ef9e4;
+        this.waypoint.position.set(x, 0, z);
+        this.waypoint.visible = true;
+        this.waypointMaterials.forEach((material) => material.color.setHex(color));
+    }
+
+    /** 收起指引标。 */
+    hideWaypoint(): void {
+        this.waypoint.visible = false;
+    }
+
+    /** 场景里的所有面板（指引标和验收脚本都要用）。 */
+    panels(): PanelSpec[] {
+        return this.layout?.panels ?? [];
+    }
+
+    /** 玩家位置（指引标挑最近的目标用）。 */
+    playerPosition(): { x: number; z: number } {
+        return { x: this.position.x, z: this.position.z };
+    }
+
     private buildPlayer(): void {
-        const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xdfe6f5, roughness: 0.72 });
+        const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xe6ecfa, roughness: 0.66 });
+        // 潜水服：深靛蓝的底子，配青色荧光条。
+        // 之前整个身子是一个白盒子，从背后看像个没做完的模型。
+        const suitMaterial = new THREE.MeshStandardMaterial({ color: 0x39456f, roughness: 0.84 });
         const accentMaterial = new THREE.MeshStandardMaterial({
             color: 0x2fd2c0,
             emissive: new THREE.Color(0x2fd2c0),
             emissiveIntensity: 0.55,
             roughness: 0.35,
         });
-        const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x2a3252, roughness: 0.75 });
+        const visorMaterial = new THREE.MeshStandardMaterial({
+            color: 0xa8fff4,
+            emissive: new THREE.Color(0x4fe8da),
+            emissiveIntensity: 1.6,
+            roughness: 0.16,
+        });
+        const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x232a48, roughness: 0.8 });
 
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.8, 0.48), bodyMaterial);
-        body.position.y = 1.04;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.42), bodyMaterial);
+        body.position.y = 1.06;
         this.playerModel.add(body);
 
-        const belt = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 0.52), accentMaterial);
+        // 腰封 + 肩甲：把剪影撑开，站着不动也有轮廓
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.46), suitMaterial);
         belt.position.y = 0.74;
         this.playerModel.add(belt);
 
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.46, 0.46), bodyMaterial);
-        head.position.y = 1.66;
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.1), suitMaterial);
+        chest.position.set(0, 1.2, -0.22);
+        this.playerModel.add(chest);
+
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.34), accentMaterial);
+        collar.position.y = 1.45;
+        this.playerModel.add(collar);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.44, 0.44), bodyMaterial);
+        head.position.y = 1.68;
         this.playerModel.add(head);
 
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), accentMaterial);
-        visor.position.set(0, 1.7, -0.25);
+        // 头盔后盖 + 通风槽：背对着镜头的时候，后脑勺不能是一块白板
+        const helmetBack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.52, 0.2, 0.46),
+            suitMaterial,
+        );
+        helmetBack.position.set(0, 1.82, 0.01);
+        this.playerModel.add(helmetBack);
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), accentMaterial);
+        vent.position.set(0, 1.78, 0.24);
+        this.playerModel.add(vent);
+
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 0.06), visorMaterial);
+        visor.position.set(0, 1.7, -0.23);
         this.playerModel.add(visor);
 
-        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.16), darkMaterial);
-        pack.position.set(0, 1.14, 0.3);
+        // 背上的采集罐：两根气瓶 + 一块工具板。
+        // 之前是一块黑板贴在背上，正面看像破了个洞。
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.1), suitMaterial);
+        pack.position.set(0, 1.16, 0.26);
         this.playerModel.add(pack);
-
         for (const side of [-1, 1]) {
-            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.6, 0.25), darkMaterial);
-            leg.position.set(side * 0.18, 0.3, 0);
-            this.playerModel.add(leg);
-
-            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.52, 0.19), bodyMaterial);
-            arm.position.set(side * 0.46, 1.06, 0);
-            this.playerModel.add(arm);
+            const tank = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.1, 0.1, 0.48, 10),
+                accentMaterial,
+            );
+            tank.position.set(side * 0.18, 1.2, 0.32);
+            this.playerModel.add(tank);
         }
+        const packLight = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), visorMaterial);
+        packLight.position.set(0, 1.44, 0.32);
+        this.playerModel.add(packLight);
+
+        // 供氧管：从后脑勺绕到背包，剪影上多一条线，人物更有细节
+        const hose = new THREE.Mesh(
+            new THREE.TorusGeometry(0.16, 0.028, 6, 16, Math.PI * 1.3),
+            darkMaterial,
+        );
+        hose.position.set(0.13, 1.5, 0.18);
+        hose.rotation.set(0.4, 0.6, 0.9);
+        this.playerModel.add(hose);
+
+        // 四肢挂在枢轴上：绕髋 / 肩转，而不是绕几何中心转。
+        // 绕中心转的话腿会像钟摆一样甩出去，看着很假。
+        for (const side of [-1, 1]) {
+            const legPivot = new THREE.Group();
+            legPivot.position.set(side * 0.18, 0.6, 0);
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.6, 0.25), darkMaterial);
+            leg.position.y = -0.3;
+            legPivot.add(leg);
+            const boot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.34), suitMaterial);
+            boot.position.set(0, -0.56, -0.04);
+            legPivot.add(boot);
+            this.playerModel.add(legPivot);
+            this.limbs.push(legPivot);
+
+            const armPivot = new THREE.Group();
+            armPivot.position.set(side * 0.44, 1.34, 0);
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.18), bodyMaterial);
+            arm.position.y = -0.26;
+            armPivot.add(arm);
+            const glove = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.2), suitMaterial);
+            glove.position.y = -0.5;
+            armPivot.add(glove);
+            this.playerModel.add(armPivot);
+            this.limbs.push(armPivot);
+
+            // 肩甲：让上半身有个倒角，转身的时候轮廓更清楚
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.34), suitMaterial);
+            pad.position.set(side * 0.38, 1.36, 0);
+            this.playerModel.add(pad);
+        }
+
+        // 头盔工作灯：真人照射 + 一段假体积光。
+        // 玩家往前看的时候，光会跟着走，房间一下就有纵深了。
+        const lamp = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.08, 0.1, 10),
+            visorMaterial,
+        );
+        lamp.rotation.x = Math.PI / 2;
+        lamp.position.set(0, 1.86, -0.16);
+        this.playerModel.add(lamp);
+
+        // 工作灯的光束：同样用交叉贴图面，跟着人物朝前照出去
+        const beamMaterial = new THREE.MeshBasicMaterial({
+            map: this.shaftTexture,
+            color: 0x9ff5e6,
+            transparent: true,
+            opacity: 0.22,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+        });
+        for (const angle of [0, Math.PI / 2]) {
+            const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 4.4), beamMaterial);
+            beam.position.set(0, 1.35, -2.2);
+            beam.rotation.y = angle;
+            this.playerModel.add(beam);
+        }
+
+        const spot = new THREE.SpotLight(0xdffcf4, 11, 15, 0.5, 0.8, 1.4);
+        spot.position.set(0, 1.7, -0.3);
+        const spotTarget = new THREE.Object3D();
+        spotTarget.position.set(0, 1.1, -8);
+        this.playerModel.add(spotTarget);
+        spot.target = spotTarget;
+        this.playerModel.add(spot);
 
         const shadow = new THREE.Mesh(
             new THREE.PlaneGeometry(1.5, 1.5),
@@ -1333,18 +2269,114 @@ export class Typing3DEngine {
         }
     }
 
-    /** 答对了：面板变绿，门缓缓升起来。 */
-    solvePanel(): void {
-        if (!this.item || !this.panelMesh || !this.panelTexture) return;
-        this.doorOpen = true;
-        const texture = paintPanelTexture(this.item, this.pinyinMode, true);
-        this.panelTexture.dispose();
-        this.panelTexture = texture;
-        const material = this.panelMesh.material as THREE.MeshBasicMaterial;
+    /**
+     * 答对了：面板变绿。
+     *
+     * 线索碑解开后会往中央档案柱射一道光，表示这一条已经归档。
+     * 门不由这里开——要等解密台也解开，才由 setDecryptReady / openDoor 接手。
+     */
+    solvePanel(panelId: number): void {
+        const visual = this.panelVisuals.get(panelId);
+        if (!visual || this.solvedPanels.has(panelId)) return;
+        this.solvedPanels.add(panelId);
+
+        const texture = paintPanelTexture(visual.content, this.pinyinMode, true, visual.shape);
+        visual.texture.dispose();
+        visual.texture = texture;
+        const material = visual.screen.material as THREE.MeshBasicMaterial;
         material.map = texture;
         material.needsUpdate = true;
-        if (this.panelLight) this.panelLight.color.setHex(0x7bffb2);
-        if (this.panelGlow) (this.panelGlow.material as THREE.SpriteMaterial).color.setHex(0x7bffb2);
+        visual.light.color.setHex(0x7bffb2);
+        (visual.glow.material as THREE.SpriteMaterial).color.setHex(0x7bffb2);
+        const ringMaterial = visual.ring.material as THREE.MeshStandardMaterial;
+        ringMaterial.color.setHex(0x7bffb2);
+        ringMaterial.emissive.setHex(0x7bffb2);
+
+        // 线索碑归档：往档案柱射一道光
+        if (visual.kind === "clue") this.spawnClueBeam(panelId);
+    }
+
+    /** 线索碑归档成功：从碑顶连到档案柱的一道光束。 */
+    private spawnClueBeam(panelId: number): void {
+        const layout = this.layout;
+        const visual = this.panelVisuals.get(panelId);
+        if (!layout || !visual) return;
+        const panel = layout.panels.find((item) => item.id === panelId);
+        if (!panel) return;
+
+        const from = new THREE.Vector3(panel.x, 3.2, panel.z);
+        const to = new THREE.Vector3(layout.archive.x, 3.6, layout.archive.z);
+        const distance = from.distanceTo(to);
+        const mesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.05, 0.05, distance, 8, 1, true),
+            new THREE.MeshBasicMaterial({
+                color: layout.theme.glow,
+                transparent: true,
+                opacity: 0.75,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+            }),
+        );
+        mesh.position.copy(from).lerp(to, 0.5);
+        mesh.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            to.clone().sub(from).normalize(),
+        );
+        this.levelGroup.add(mesh);
+        this.clueBeams.push({ mesh, panelId });
+    }
+
+    /** 档案柱的进度灯：归档几条就亮几盏。 */
+    setArchiveProgress(done: number): void {
+        this.archiveLamps.forEach((lamp, index) => {
+            const material = lamp.material as THREE.MeshStandardMaterial;
+            material.emissiveIntensity = index < done ? 1.4 : 0;
+            material.color.setHex(index < done ? 0x8dffc0 : 0x2a3358);
+        });
+    }
+
+    /**
+     * 换掉某块面板的内容（题库晚到时用）。
+     *
+     * 只重画贴图，不重建场景，玩家不会看到画面闪一下。
+     */
+    updatePanelContent(panelId: number, content: PanelContent): void {
+        const visual = this.panelVisuals.get(panelId);
+        if (!visual) return;
+        visual.content = content;
+        const texture = paintPanelTexture(
+            content,
+            this.pinyinMode,
+            this.solvedPanels.has(panelId),
+            visual.shape,
+        );
+        visual.texture.dispose();
+        visual.texture = texture;
+        const material = visual.screen.material as THREE.MeshBasicMaterial;
+        material.map = texture;
+        material.needsUpdate = true;
+    }
+
+    /** 解密台就绪：悬浮环转起来，线索盘亮起。 */
+    setDecryptReady(ready: boolean): void {
+        if (this.decryptRing) {
+            const material = this.decryptRing.material as THREE.MeshBasicMaterial;
+            material.opacity = ready ? 0.85 : 0.25;
+        }
+        if (this.decryptDisc) {
+            const material = this.decryptDisc.material as THREE.MeshBasicMaterial;
+            material.opacity = ready ? 0.55 : 0.12;
+        }
+        const visual = this.layout?.panels.find((panel) => panel.kind === "decrypt");
+        if (visual) {
+            const panelVisual = this.panelVisuals.get(visual.id);
+            if (panelVisual) panelVisual.light.intensity = ready ? 26 : 8;
+        }
+    }
+
+    /** 门打开：出口缓缓升起，可以走进下一间房。 */
+    openDoor(): void {
+        this.doorOpen = true;
     }
 
     /** 玩家是否已经走到门口并且门开着。 */
@@ -1388,38 +2420,54 @@ export class Typing3DEngine {
         const portrait = Math.max(0, 1 - this.aspect());
         const distance = CAMERA_DISTANCE * (1 + portrait * 1.15);
         const height = CAMERA_HEIGHT * (1 + portrait * 0.55);
+        const wantedHeight = this.position.y + height;
         const offset = new THREE.Vector3(
             Math.sin(this.yaw) * distance,
-            height,
+            0,
             Math.cos(this.yaw) * distance,
         );
         const desired = this.position.clone().add(offset);
 
         // 别把镜头塞进墙里或面板模型里
-        const rayOrigin = this.position.clone().setY(this.position.y + 1.6);
+        const rayOrigin = new THREE.Vector3(this.position.x, wantedHeight, this.position.z);
         const rayDirection = desired.clone().sub(rayOrigin);
         const rayLength = rayDirection.length();
         rayDirection.normalize();
         const raycaster = new THREE.Raycaster(rayOrigin, rayDirection, 0.1, rayLength);
         const hits = raycaster.intersectObjects(this.blockers, false);
+        let cameraHeight = wantedHeight;
         if (hits.length) {
             const hit = hits[0];
-            const allowed = Math.max(2.4, hit.distance - 0.6);
+            // 留够 1 米的余量：贴到墙面上时墙上的装饰会被放大成横穿画面的亮条
+            const allowed = Math.max(3.4, hit.distance - 1);
             desired
                 .copy(rayOrigin)
                 .add(rayDirection.clone().multiplyScalar(allowed));
-            // 被墙挡住时把相机抬起来，从头顶俯视，总比怼在角色脸上强
-            const blocked = 1 - allowed / Math.max(1, rayLength);
-            desired.y = Math.max(this.position.y + 2, this.position.y + 1.6 + blocked * 3.6);
+            // 靠墙的时候镜头退不开，那就升高一点俯视过去。
+            // 直接压到人物身上会挡住整个画面，看着很糟。
+            const squeeze = Math.max(0, distance - allowed);
+            // 但不能升到天花板以上：穿出天花板以后画面会缺一块
+            cameraHeight = Math.min(ROOM_HEIGHT - 0.35, wantedHeight + squeeze * 0.62);
         }
+        // 高度按上面的碰撞结果定，水平位置只改前后
+        desired.y = cameraHeight;
 
-        const halfWidth = layout.width / 2 + 1;
-        const halfDepth = layout.depth / 2 + 1;
+        // 镜头必须留在房间里面。出生点在南墙附近，镜头往后一退就会
+        // 穿到墙外去，从外面看进来就是一片糊，所以要卡在墙内 0.6 米。
+        const halfWidth = layout.width / 2 - 0.6;
+        const halfDepth = layout.depth / 2 - 0.6;
         desired.x = Math.max(-halfWidth, Math.min(halfWidth, desired.x));
         desired.z = Math.max(-halfDepth, Math.min(halfDepth, desired.z));
 
         this.camera.position.lerp(desired, Math.min(1, delta * CAMERA_FOLLOW_RATE));
-        const focus = this.position.clone().setY(this.position.y + 1.2);
+        // 镜头被拉得很近的时候，视线要往上抬一点，
+        // 否则画面下半部分全是地板，看着像在俯视地图。
+        const horizontal = Math.hypot(
+            this.camera.position.x - this.position.x,
+            this.camera.position.z - this.position.z,
+        );
+        const lift = Math.max(0, distance - horizontal) * 0.45;
+        const focus = this.position.clone().setY(this.position.y + CAMERA_LOOK_HEIGHT + lift);
         this.camera.lookAt(focus);
     }
 
@@ -1534,9 +2582,11 @@ export class Typing3DEngine {
         this.walking = this.velocity.lengthSq() > 0.6;
         if (this.walking) {
             this.walkPhase += delta * (this.input.run ? 13 : 9);
-            const heading = Math.atan2(this.velocity.x, this.velocity.z);
+            // 人物朝向跟着视角走（第三人称射击游戏的标准做法）：
+            // 侧面平移时身体不转，只有转视角才转身。
+            // 模型的正面是局部 -Z，正好跟视角前方一致。
             const current = this.playerModel.rotation.y;
-            let diff = heading - current;
+            let diff = this.yaw - current;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             this.playerModel.rotation.y += diff * Math.min(1, delta * 12);
@@ -1546,13 +2596,22 @@ export class Typing3DEngine {
     private updateNearPanel(): void {
         const layout = this.layout;
         if (!layout) return;
-        const panel = layout.panels[0];
-        const distance = Math.hypot(this.position.x - panel.x, this.position.z - panel.z);
-        const inside = distance < PANEL_REACH;
-        const id = inside ? 0 : null;
-        if (id !== this.nearPanelId) {
+        // 找最近的一块面板：线索碑、训练碑、解密台都算
+        let nearest: PanelSpec | null = null;
+        let nearestDistance = Infinity;
+        for (const panel of layout.panels) {
+            const distance = Math.hypot(this.position.x - panel.x, this.position.z - panel.z);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = panel;
+            }
+        }
+        const inside = nearest !== null && nearestDistance < PANEL_REACH;
+        const id = inside ? nearest!.id : null;
+        if (id !== this.nearPanelId || nearest?.kind !== this.nearPanelKind) {
             this.nearPanelId = id;
-            this.callbacks.onNearPanel(inside ? panel : null, distance);
+            this.nearPanelKind = inside ? nearest!.kind : null;
+            this.callbacks.onNearPanel(inside ? nearest : null, nearestDistance);
         }
     }
 
@@ -1569,14 +2628,15 @@ export class Typing3DEngine {
             material.opacity = 0.7 + Math.sin(elapsed * 6) * 0.3;
         });
 
-        this.playerModel.children.forEach((child) => {
-            if (!(child instanceof THREE.Mesh) || !(child.geometry instanceof THREE.BoxGeometry)) return;
-            const height = (child.geometry.parameters as { height?: number }).height ?? 0;
-            if (height >= 0.7) return;
+        // 四肢交替摆动：腿和手反着来，走起来才有节奏。
+        this.limbs.forEach((limb, index) => {
+            const isLeg = index % 2 === 0;
+            const phase = isLeg ? this.walkPhase : this.walkPhase + Math.PI;
+            const swing = isLeg ? 0.62 : 0.42;
             if (this.walking) {
-                child.rotation.x = Math.sin(this.walkPhase) * 0.55;
+                limb.rotation.x = Math.sin(phase) * swing;
             } else {
-                child.rotation.x *= 0.85;
+                limb.rotation.x *= 0.85;
             }
         });
 
@@ -1584,15 +2644,39 @@ export class Typing3DEngine {
         this.playerModel.position.y = bob;
         if (this.blobShadow) this.blobShadow.scale.setScalar(1 - bob * 0.5);
 
-        if (this.panelGlow) {
-            const pulse = 0.34 + Math.sin(elapsed * 2.6) * 0.1;
-            (this.panelGlow.material as THREE.SpriteMaterial).opacity = pulse;
+        // 每块面板都微微上下浮动，光晕也在呼吸
+        this.panelVisuals.forEach((visual, index) => {
+            visual.float.position.y = Math.sin(elapsed * 1.6 + index * 0.5) * 0.09;
+            const glowMaterial = visual.glow.material as THREE.SpriteMaterial;
+            glowMaterial.opacity = 0.3 + Math.sin(elapsed * 2.6 + index * 0.8) * 0.1;
+        });
+
+        // 档案柱：光环慢慢转，指示灯呼吸
+        if (this.archiveHalo) {
+            this.archiveHalo.rotation.z += delta * 0.7;
+            const material = this.archiveHalo.material as THREE.MeshBasicMaterial;
+            material.opacity = 0.4 + Math.sin(elapsed * 2) * 0.12;
+        }
+        this.archiveLamps.forEach((lamp, index) => {
+            const material = lamp.material as THREE.MeshStandardMaterial;
+            if (material.emissiveIntensity <= 0) return;
+            material.emissiveIntensity = 1.1 + Math.sin(elapsed * 3 + index) * 0.35;
+        });
+
+        // 解密台：悬浮环自转，线索盘呼吸
+        if (this.decryptRing) {
+            this.decryptRing.rotation.z += delta * 1.4;
+        }
+        if (this.decryptDisc) {
+            const material = this.decryptDisc.material as THREE.MeshBasicMaterial;
+            material.opacity = Math.min(0.85, material.opacity + delta * 0.5);
         }
 
-        if (this.panelFloat) {
-            // 面板微微上下浮动（和 Ursina 桌面版保持一致）
-            this.panelFloat.position.y = Math.sin(elapsed * 1.6) * 0.09;
-        }
+        // 归档光束：往档案柱方向流动，暗示「这条已经收进去了」
+        this.clueBeams.forEach((beam, index) => {
+            const material = beam.mesh.material as THREE.MeshBasicMaterial;
+            material.opacity = 0.4 + Math.sin(elapsed * 2.4 + index * 0.7) * 0.25;
+        });
 
         const targetProgress = this.doorOpen ? 1 : 0;
         this.doorProgress += (targetProgress - this.doorProgress) * Math.min(1, delta * 2.2);
@@ -1603,6 +2687,31 @@ export class Typing3DEngine {
             const material = this.doorPortal.material as THREE.MeshBasicMaterial;
             material.opacity =
                 0.16 + this.doorProgress * 0.4 + Math.sin(elapsed * 3) * 0.05 * this.doorProgress;
+        }
+
+        // 指引标：菱形自转、光环始终朝着镜头。
+        // 玩家走近目标时整个标缩小，免得挡住要看的面板。
+        if (this.waypoint.visible) {
+            if (this.waypointSpin) {
+                this.waypointSpin.rotation.y += delta * 1.6;
+                this.waypointSpin.rotation.x += delta * 0.8;
+                this.waypointSpin.position.y = 2.6 + Math.sin(elapsed * 2.4) * 0.16;
+            }
+            if (this.waypointHalo) {
+                this.waypointHalo.quaternion.copy(this.camera.quaternion);
+                this.waypointHalo.position.y = this.waypointSpin?.position.y ?? 2.6;
+            }
+            const gap = Math.hypot(
+                this.position.x - this.waypoint.position.x,
+                this.position.z - this.waypoint.position.z,
+            );
+            const scale = Math.max(0.35, Math.min(1, (gap - 2.4) / 4));
+            this.waypoint.scale.setScalar(scale);
+            // 走到跟前就淡掉：不然信标会贴在人物身上，像背了个灯
+            const fade = Math.max(0, Math.min(1, (gap - 1.8) / 1.6));
+            this.waypointMaterials.forEach((material, index) => {
+                material.opacity = (this.waypointOpacityBase[index] ?? 1) * fade;
+            });
         }
     }
 

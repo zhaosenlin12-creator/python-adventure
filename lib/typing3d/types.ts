@@ -60,12 +60,54 @@ export interface BoxSpec {
     baseY?: number;
 }
 
+/** 面板的三种角色。 */
+export type PanelKind =
+    /** 线索碑：敲出残句，把这一条归档。 */
+    | "clue"
+    /** 解密台：把线索按时间顺序拼起来。 */
+    | "decrypt"
+    /** 训练碑：每日题库的练习题，可选，做完给分。 */
+    | "train";
+
 /** 发光的答题面板。 */
 export interface PanelSpec {
+    /** 关卡内唯一的编号。 */
+    id: number;
     x: number;
     z: number;
     /** 面朝方向（弧度，0 表示朝 +z）。 */
     rotation: number;
+    kind: PanelKind;
+    /** kind === "clue" 时，这是第几条线索（按时间顺序编号）。 */
+    clueIndex?: number;
+}
+
+/** 房间里的家具。 */
+export interface PropSpec {
+    kind: "shelf" | "cabinet" | "desk" | "tank" | "pipe" | "lamp";
+    x: number;
+    z: number;
+    /** 朝向（弧度）。 */
+    rotation: number;
+    width: number;
+    depth: number;
+    height: number;
+}
+
+/** 一块面板上要显示的内容。 */
+export interface PanelContent {
+    /** 左上角角标文字，例如「线索」「训练」「解密」。 */
+    badge: string;
+    /** 主文本：残句或者题目。 */
+    text: string;
+    /** 拼音提示（中文题用）。 */
+    pinyin?: string;
+    /** 副标题：时间戳、知识点、题型之类。 */
+    subtitle?: string;
+    /** 解密台用：乱序排开的线索列表。 */
+    rows?: Array<{ stamp: string; text: string }>;
+    /** 角标和标题的颜色。 */
+    tint?: string;
 }
 
 /** 关卡出口。 */
@@ -108,10 +150,16 @@ export interface LevelLayout {
     index: number;
     width: number;
     depth: number;
+    /** 房间名，例如「潮汐闸口」。 */
+    roomName: string;
     spawn: Vec2;
     /** Spawn points the player can choose before the first level starts. */
     spawns: SpawnOption[];
     panels: PanelSpec[];
+    /** 房间中央的档案柱位置。 */
+    archive: Vec2;
+    /** 这一关的家具。 */
+    props: PropSpec[];
     door: DoorSpec;
     boxes: BoxSpec[];
     /** 跑酷用的悬空平台：底面 baseY 离地，玩家可以跳上去站着。 */
@@ -125,5 +173,7 @@ export interface LevelLayout {
         accent: number;
         glow: number;
         fog: number;
+        /** 远景色 / 天空盒。 */
+        sky: number;
     };
 }

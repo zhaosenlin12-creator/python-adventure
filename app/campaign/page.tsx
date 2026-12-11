@@ -81,19 +81,25 @@ export default function CampaignPage() {
                 <div className="flex items-center gap-4">
                     <Compass className="text-blue-400" />
                     <div>
-                        <h1 className="text-2xl font-pixel text-blue-400">Campaign Mode</h1>
-                        <p className="text-sm text-gray-400">Subjects, chapters, maps, and coding battles.</p>
+                        <h1 className="text-2xl font-pixel text-blue-400">战役模式</h1>
+                        <p className="text-sm text-gray-400">学科、章节、地图与编程对战。</p>
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-gray-300">
                     <span className="flex items-center gap-1"><BookOpen className="h-4 w-4" /> Lv.{userLevel}</span>
-                    <span className="flex items-center gap-1"><Sword className="h-4 w-4" /> XP {xp}</span>
-                    <span className="flex items-center gap-1"><Map className="h-4 w-4" /> Coins {coins}</span>
+                    <span className="flex items-center gap-1"><Sword className="h-4 w-4" /> 经验 {xp}</span>
+                    <span className="flex items-center gap-1"><Map className="h-4 w-4" /> 金币 {coins}</span>
                     <button
                         onClick={() => router.push("/world")}
-                        className="ml-4 rounded-lg border border-blue-500 px-3 py-1 font-pixel text-blue-400 hover:bg-blue-900/30"
+                        className="ml-4 rounded-lg border border-blue-500 px-3 py-1 text-blue-400 transition hover:bg-blue-900/30"
                     >
-                        Back to World
+                        返回世界
+                    </button>
+                    <button
+                        onClick={() => router.push("/")}
+                        className="rounded-lg border border-white/15 px-3 py-1 text-gray-300 transition hover:bg-white/5"
+                    >
+                        返回大厅
                     </button>
                 </div>
             </header>
@@ -124,7 +130,7 @@ export default function CampaignPage() {
                                 onClick={handleBackToHome}
                                 className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-pixel text-white hover:bg-slate-600"
                             >
-                                Back
+                                返回
                             </button>
                         </div>
                         {selectedChapterMeta && (
@@ -145,7 +151,7 @@ export default function CampaignPage() {
                                     </div>
                                     <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200/90">
                                         <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
-                                            Chapter Focus
+                                            本章重点
                                         </div>
                                         <div className="mt-2 max-w-xs">{selectedChapterMeta.focus}</div>
                                     </div>

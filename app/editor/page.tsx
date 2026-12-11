@@ -8,19 +8,14 @@
  */
 
 import dynamic from "next/dynamic";
+import GameLoading from "@/components/ui/GameLoading";
 
 // 动态导入编辑器内容组件，禁用SSR
 const EditorPageContent = dynamic(
   () => import("@/components/editor/EditorPageContent"),
   {
     ssr: false,
-    loading: () => (
-      <div className="min-h-screen bg-gradient-to-b from-[#0a0e27] via-[#1a1e3e] to-[#0a0e27] flex items-center justify-center">
-        <div className="text-blue-400 font-pixel text-xl animate-pulse">
-          加载编辑器中...
-        </div>
-      </div>
-    ),
+    loading: () => <GameLoading />,
   }
 );
 

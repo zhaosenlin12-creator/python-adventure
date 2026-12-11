@@ -10,6 +10,7 @@
     --bg:#0D0E13; --panel:#161311; --panel2:#242427;
     --green:#7E9C48; --green2:#A3B95C; --amber:#C48E4C; --cream:#E9DFC9;
     --muted:#B7A584; --red:#C44C3A; --sky:#8FC5E8;
+    --glass:rgba(13,14,19,.66);
   }
   *{ margin:0; padding:0; box-sizing:border-box; }
   html,body{ height:100%; }
@@ -18,117 +19,123 @@
     font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
     overflow-x:hidden;
   }
-  /* ---------- header (polyfork style) ---------- */
-  .site-header{
-    position:sticky; top:0; z-index:50;
-    display:flex; align-items:center; gap:18px;
-    padding:10px 22px;
-    background:rgba(13,14,19,.86); backdrop-filter:blur(8px);
-    border-bottom:1px solid rgba(126,156,72,.25);
-  }
-  .brand{ display:flex; align-items:center; gap:9px; text-decoration:none; color:var(--cream); }
-  .brandMark{
-    width:26px; height:26px; border-radius:7px; display:grid; place-items:center;
-    background:linear-gradient(135deg,var(--green),var(--amber)); font-weight:800; font-size:14px; color:#0D0E13;
-  }
-  .brandWord{ font-weight:700; font-size:17px; letter-spacing:.4px; }
-  .brandWord em{ font-style:normal; color:var(--green2); }
-  .site-nav{ margin-left:auto; display:flex; align-items:center; gap:10px; }
-  .nav-btn{
-    padding:6px 13px; border-radius:999px; text-decoration:none; font-size:12.5px;
-    color:var(--cream); border:1px solid rgba(233,223,201,.22); transition:.15s;
-  }
-  .nav-btn:hover{ border-color:var(--green2); color:var(--green2); }
-  .nav-btn.primary{ background:var(--green); color:#0D0E13; font-weight:700; border:none; }
-  .nav-btn.primary:hover{ background:var(--green2); }
-  .nav-btn.warn{ border-color:rgba(196,76,58,.6); color:#E08A7A; }
-  /* ---------- hero ---------- */
-  .hero{
-    position:relative; padding:34px 24px 20px; text-align:center;
-    background:
-      radial-gradient(1000px 300px at 50% -80px, rgba(126,156,72,.22), transparent 70%),
-      var(--bg);
-  }
-  .hero .kicker{
-    display:inline-block; font-size:11.5px; letter-spacing:3px; color:var(--green2);
-    border:1px solid rgba(126,156,72,.4); border-radius:999px; padding:4px 14px; margin-bottom:14px;
-  }
-  .hero h1{
-    font-size:clamp(26px,4.6vw,46px); font-weight:800; letter-spacing:1px; line-height:1.15;
-  }
-  .hero h1 span{ color:var(--amber); }
-  .hero p{ margin-top:10px; color:var(--muted); font-size:14px; max-width:720px; margin-inline:auto; }
-  .hero .tags{ margin-top:12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
-  .tag{ font-size:11.5px; color:var(--cream); background:var(--panel); border:1px solid rgba(233,223,201,.14); padding:4px 11px; border-radius:999px; }
   /* ---------- game ---------- */
   .game-wrap{
-    position:relative; width:min(1500px,100%); height:calc(100vh - 138px); min-height:560px;
-    margin:0 auto 26px; border-radius:16px; overflow:hidden;
-    border:1px solid rgba(126,156,72,.3); background:#1a2330;
-    box-shadow:0 24px 80px rgba(0,0,0,.5);
+    position:fixed; inset:0; width:100vw; height:100vh;
+    margin:0; overflow:hidden; background:#1a2330;
   }
   #game{ position:absolute; inset:0; width:100%; height:100%; display:block; }
-  /* 沉浸式：开始游戏后隐藏页头/英雄区/页脚，画布铺满整个窗口 */
-  .immersive .site-header, .immersive .hero, .immersive .site-footer{ display:none; }
-  .immersive{ background:#0d1117; }
-  .immersive .game-wrap{
-    position:fixed; inset:0; width:100vw; height:100vh;
-    margin:0; border-radius:0; border:none; box-shadow:none; min-height:0;
+  /* HUD：渐进式——常驻只留状态胶囊，其余收进可展开面板 */
+  .hud-layer{
+    position:absolute; inset:0; z-index:10; pointer-events:none; user-select:none;
+    font-size:13px; line-height:1.45;
   }
-  /* HUD */
-  .hud-panel{
-    position:absolute; z-index:10; pointer-events:none; user-select:none;
-    font-size:13px; line-height:1.5;
+  .hud-top{
+    position:absolute; left:14px; right:14px; top:12px;
+    display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
   }
-  #hud-left{ left:16px; top:14px; }
-  .hud-card{
-    background:rgba(13,14,19,.72); backdrop-filter:blur(6px);
-    border:1px solid rgba(233,223,201,.16); border-radius:12px; padding:10px 14px; min-width:210px;
+  .chips{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .chip{
+    display:flex; align-items:center; gap:6px; height:26px; padding:0 9px;
+    border-radius:8px; background:var(--glass); backdrop-filter:blur(8px);
+    border:1px solid rgba(233,223,201,.12);
+    font-size:11.5px; color:var(--muted); white-space:nowrap;
   }
-  .hud-card .row{ display:flex; align-items:center; gap:8px; }
-  .hud-card .row + .row{ margin-top:7px; }
-  .dot{ width:11px; height:11px; border-radius:50%; flex:none; box-shadow:0 0 8px currentColor; }
+  .chip[hidden]{ display:none; }
+  .chip b{ color:var(--cream); font-size:12.5px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .chip.hp{ padding-right:8px; }
+  .chip.hp .hpbar{ width:46px; height:5px; margin:0; }
+  .chip.foe b{ color:#E8907C; }
+  .chip.egg b{ color:#F0C648; }
+  .chip.amber b{ color:#E0A85C; }
+  .chip.book b{ color:#7FD0E8; }
+  .chip.gun b{ color:var(--green2); }
+  .chip.buff b{ color:#7EDCA0; }
+  .chip.alert{
+    border-color:rgba(224,138,122,.55); background:rgba(58,18,12,.7); color:#E8907C;
+    animation:alertPulse 1.5s ease-in-out infinite;
+  }
+  .chip.alert b{ color:#F0A48F; }
+  @keyframes alertPulse{ 50%{ border-color:rgba(224,138,122,.15); } }
+  .hud-right{ display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+  .clock{
+    font-size:16px; font-weight:800; color:var(--amber); font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 0 rgba(0,0,0,.65);
+  }
+  .viewtag{
+    display:flex; align-items:center; gap:5px; height:24px; padding:0 9px; border-radius:7px;
+    background:var(--glass); backdrop-filter:blur(8px);
+    border:1px solid rgba(233,223,201,.12); font-size:11px; color:var(--muted); white-space:nowrap;
+  }
+  .viewtag b{ color:var(--cream); }
+  .viewtag em{ font-style:normal; color:var(--amber); }
+  /* 折叠面板（任务 / 帮助） */
+  .panel{ position:absolute; pointer-events:auto; }
+  .panel.side-left{ left:14px; }
+  .panel.side-left.top{ top:46px; }
+  .panel.side-left.bottom{ bottom:14px; }
+  .p-tab{
+    display:flex; align-items:center; gap:7px; height:27px; padding:0 10px; cursor:pointer;
+    border-radius:8px; background:var(--glass); backdrop-filter:blur(8px);
+    border:1px solid rgba(233,223,201,.13); font-size:11.5px; color:var(--muted);
+    transition:border-color .15s,color .15s;
+  }
+  .p-tab:hover{ border-color:rgba(163,185,92,.45); color:var(--cream); }
+  .p-tab b{ color:var(--cream); font-weight:700; }
+  .p-tab .cnt{ color:var(--amber); font-weight:700; font-variant-numeric:tabular-nums; }
+  .p-tab .caret{ font-size:9px; opacity:.6; transition:transform .18s; }
+  .p-tab.open .caret{ transform:rotate(180deg); }
+  .p-body{
+    display:none; margin-top:6px; width:248px; padding:11px 13px;
+    border-radius:12px; background:rgba(13,14,19,.80); backdrop-filter:blur(10px);
+    border:1px solid rgba(233,223,201,.13);
+    box-shadow:0 14px 38px rgba(0,0,0,.42);
+  }
+  .p-body.open{ display:block; }
+  .p-body.wide{ width:286px; }
+  /* 任务列表 */
+  .quest-item{ display:flex; gap:8px; align-items:flex-start; margin-top:9px; }
+  .quest-item:first-child{ margin-top:0; }
+  .quest-item.optional{ opacity:.78; }
+  .quest-item.optional .q-tx b{ font-weight:600; }
+  .q-mark{
+    width:14px; height:14px; border-radius:4px; flex:none; margin-top:3px;
+    border:1px solid rgba(233,223,201,.28); display:flex; align-items:center; justify-content:center;
+    font-size:9px; line-height:1; color:var(--cream);
+  }
+  .quest-item.active .q-mark{ border-color:var(--amber); box-shadow:0 0 8px rgba(240,198,72,.5); }
+  .quest-item.done .q-mark{ background:#5f8f3e; border-color:#78ad4f; }
+  .q-tx{ flex:1; min-width:0; }
+  .q-tx b{ display:block; font-size:12px; font-weight:700; color:var(--cream); }
+  .q-tx em{ display:block; font-style:normal; font-size:10.5px; color:var(--muted); margin-top:2px; }
+  .q-bar{ height:3px; width:100%; border-radius:999px; background:rgba(233,223,201,.14); margin-top:5px; overflow:hidden; }
+  .q-bar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,#8CBF5A,#F0C648); transition:width .3s; }
+  .quest-item.done .q-tx b{ color:#A8D77E; }
+  .quest-foot{
+    margin-top:9px; padding-top:7px; border-top:1px solid rgba(233,223,201,.12);
+    font-size:11px; color:var(--muted);
+  }
+  .quest-foot b{ color:var(--amber); }
+  /* 帮助列表 */
+  .keylist{ display:flex; flex-direction:column; gap:5px; }
+  .keylist div{ display:flex; align-items:center; gap:8px; font-size:11.5px; color:var(--muted); }
+  .keylist k{
+    flex:none; min-width:52px; text-align:center; padding:2px 6px; border-radius:5px;
+    background:rgba(233,223,201,.08); border:1px solid rgba(233,223,201,.14);
+    color:var(--cream); font:600 10.5px/1.4 ui-monospace,Consolas,monospace;
+  }
+  .keylist span{ color:var(--cream); }
+  .dot{ width:9px; height:9px; border-radius:50%; flex:none; box-shadow:0 0 7px currentColor; }
   .dot.egg{ background:#F0C648; color:#F0C648; }
   .dot.amber{ background:#D98A2B; color:#D98A2B; }
   .dot.book{ background:#7FD0E8; color:#7FD0E8; }
   .dot.trex{ background:#E05A3F; color:#E05A3F; }
   .dot.hp{ background:#8ACB63; color:#8ACB63; }
   .dot.foe{ background:#E05A3F; color:#E05A3F; }
+  .dot.buff{ background:#7EDCA0; color:#7EDCA0; }
   .hpbar{ height:6px; border-radius:999px; background:rgba(233,223,201,.16); margin-top:6px; overflow:hidden; }
   .hpbar i{ display:block; height:100%; width:100%; border-radius:999px; background:linear-gradient(90deg,#5FA33F,#8ACB63); transition:width .2s; }
   .hpbar i.low{ background:linear-gradient(90deg,#A8341F,#E05A3F); }
-  .hud-val{ font-weight:800; color:var(--cream); }
-  .hud-lab{ color:var(--muted); font-size:12px; }
-  /* 任务栏 */
-  .quest-card{ margin-top:10px; min-width:248px; }
-  .quest-hd{ display:flex; align-items:center; justify-content:space-between; }
-  .quest-hd b{ font-size:12.5px; letter-spacing:.16em; color:var(--cream); }
-  .quest-hd span{ font-size:11.5px; color:var(--muted); }
-  .quest-item{ display:flex; gap:9px; align-items:flex-start; margin-top:9px; }
-  .quest-item.optional{ opacity:.82; }
-  .quest-item.optional .q-tx b{ font-weight:600; }
-  .q-mark{
-    width:15px; height:15px; border-radius:4px; flex:none; margin-top:2px;
-    border:1px solid rgba(233,223,201,.28); display:flex; align-items:center; justify-content:center;
-    font-size:10px; line-height:1; color:var(--cream);
-  }
-  .quest-item.active .q-mark{ border-color:var(--amber); box-shadow:0 0 10px rgba(240,198,72,.55); }
-  .quest-item.done .q-mark{ background:#5f8f3e; border-color:#78ad4f; }
-  .q-tx{ flex:1; }
-  .q-tx b{ display:block; font-size:12.5px; font-weight:700; color:var(--cream); }
-  .q-tx em{ display:block; font-style:normal; font-size:11px; color:var(--muted); margin-top:2px; }
-  .q-bar{ height:4px; width:100%; border-radius:999px; background:rgba(233,223,201,.14); margin-top:6px; overflow:hidden; }
-  .q-bar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,#8CBF5A,#F0C648); transition:width .3s; }
-  .quest-item.done .q-tx b{ color:#A8D77E; }
-  .quest-foot{
-    margin-top:10px; padding-top:8px; border-top:1px solid rgba(233,223,201,.12);
-    font-size:11.5px; color:var(--muted);
-  }
-  .quest-foot b{ color:var(--amber); }
-  #hud-right{ right:16px; top:14px; text-align:right; }
-  #hud-right .hud-card{ min-width:150px; }
-  .clock{ font-size:19px; font-weight:800; color:var(--amber); }
-  #compass{ display:block; margin-left:auto; margin-top:8px; }
   /* toasts */
   #toast{
     position:absolute; z-index:20; left:50%; top:18%; transform:translateX(-50%);
@@ -156,29 +163,44 @@
     background:radial-gradient(ellipse at center, rgba(200,40,20,.12) 20%, rgba(190,30,15,.62) 100%);
     transition:opacity .42s;
   }
-  /* 准星：中心点 + 十字 */
+  /* 准星：四段式，随移动 / 开火动态张开 */
   #crosshair{
-    position:absolute; left:50%; top:50%; z-index:12; width:26px; height:26px;
+    position:absolute; left:50%; top:50%; z-index:12; width:60px; height:60px;
     transform:translate(-50%,-50%); pointer-events:none;
     display:none;
+    --gap:5px; --len:7px; --col:rgba(238,238,230,.9);
   }
-  #crosshair i{ position:absolute; background:rgba(233,223,201,.9); box-shadow:0 0 6px rgba(0,0,0,.7); }
-  #crosshair i:first-child{ left:50%; top:0; width:2px; height:100%; transform:translateX(-50%); }
-  #crosshair i:last-child{ top:50%; left:0; height:2px; width:100%; transform:translateY(-50%); }
+  #crosshair i{ position:absolute; background:var(--col); box-shadow:0 0 5px rgba(0,0,0,.85); }
+  #crosshair i:nth-child(1){ left:50%; top:calc(50% - var(--gap) - var(--len)); width:2px; height:var(--len); transform:translateX(-50%); }
+  #crosshair i:nth-child(2){ left:50%; top:calc(50% + var(--gap)); width:2px; height:var(--len); transform:translateX(-50%); }
+  #crosshair i:nth-child(3){ top:50%; left:calc(50% - var(--gap) - var(--len)); height:2px; width:var(--len); transform:translateY(-50%); }
+  #crosshair i:nth-child(4){ top:50%; left:calc(50% + var(--gap)); height:2px; width:var(--len); transform:translateY(-50%); }
   #crosshair::after{
-    content:''; position:absolute; left:50%; top:50%; width:5px; height:5px; border-radius:50%;
+    content:''; position:absolute; left:50%; top:50%; width:4px; height:4px; border-radius:50%;
     transform:translate(-50%,-50%); background:rgba(240,198,72,.95); box-shadow:0 0 7px rgba(240,198,72,.9);
   }
-  /* hint bar */
-  #hint{
-    position:absolute; z-index:10; bottom:14px; left:50%; transform:translateX(-50%);
-    background:rgba(13,14,19,.72); border:1px solid rgba(233,223,201,.16); border-radius:999px;
-    padding:7px 18px; font-size:12.5px; color:var(--muted); pointer-events:none; white-space:nowrap;
+  #crosshair.aim{ --col:rgba(255,232,182,.98); --gap:3px; --len:6px; }
+  /* 答题增益生效时准星变绿：不用加文字也能看出状态 */
+  #crosshair.buff{ --col:rgba(126,220,160,.98); }
+  #crosshair.buff::after{ background:rgba(126,220,160,.95); box-shadow:0 0 9px rgba(126,220,160,.95); }
+  /* 命中标记 */
+  #hitmark{
+    position:absolute; left:50%; top:50%; z-index:12; width:36px; height:36px;
+    margin:-18px 0 0 -18px; pointer-events:none; opacity:0;
   }
-  #hint b{ color:var(--cream); }
+  #hitmark i{ position:absolute; width:12px; height:2px; background:#FFD9A0; box-shadow:0 0 6px rgba(0,0,0,.85); border-radius:1px; }
+  #hitmark i:nth-child(1){ left:0; top:7px; transform:rotate(45deg); }
+  #hitmark i:nth-child(2){ right:0; top:7px; transform:rotate(-45deg); }
+  #hitmark i:nth-child(3){ left:0; bottom:7px; transform:rotate(-45deg); }
+  #hitmark i:nth-child(4){ right:0; bottom:7px; transform:rotate(45deg); }
+  #hitmark.show{ animation:hitPop .28s ease-out; }
+  @keyframes hitPop{ 0%{opacity:1; transform:scale(.65);} 100%{opacity:0; transform:scale(1.3);} }
   /* minimap */
-  #mini-wrap{ position:absolute; z-index:10; right:16px; bottom:14px; pointer-events:none; }
-  #mini-wrap canvas{ border-radius:12px; border:1px solid rgba(233,223,201,.2); background:rgba(13,14,19,.6); }
+  #mini-wrap{ position:absolute; z-index:10; right:14px; bottom:14px; pointer-events:none; }
+  #mini-wrap canvas{
+    width:128px; height:128px; display:block; border-radius:10px;
+    border:1px solid rgba(233,223,201,.16); background:rgba(13,14,19,.55);
+  }
   /* overlays */
   .overlay{
     position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
@@ -193,6 +215,17 @@
   .ov-card h2{ font-size:26px; letter-spacing:1px; }
   .ov-card h2 .dino{ color:var(--amber); }
   .ov-sub{ color:var(--muted); margin-top:8px; font-size:13.5px; }
+  .ov-start{ width:min(440px,92%); padding:28px 28px 22px; }
+  .ov-kicker{ font-size:11px; letter-spacing:5px; color:var(--green2); margin-bottom:4px; }
+  .ov-start h2{ font-size:31px; letter-spacing:2px; }
+  .ov-start .ov-sub{ margin-top:6px; font-size:13px; }
+  .ov-start .btn-big{ margin-top:20px; }
+  .start-actions{ display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+  .start-actions .btn-ghost{ margin-top:10px; }
+  .start-more{ margin-top:16px; padding-top:14px; border-top:1px solid rgba(233,223,201,.12); }
+  .start-more .ov-list{ margin-top:0; max-width:none; }
+  .ov-load{ width:min(340px,88%); padding:26px 28px; }
+  .ov-load h2{ font-size:19px; letter-spacing:1px; }
   .story-text{
     text-align:left; margin:14px auto 0; max-width:560px;
     color:var(--cream); font-size:14px; line-height:1.85;
@@ -234,15 +267,7 @@
     border:1px solid rgba(196,142,76,.45); border-radius:14px; overflow:hidden;
     box-shadow:0 34px 100px rgba(0,0,0,.7);
   }
-  .scan-urlbar{
-    display:flex; align-items:center; gap:10px; padding:9px 14px;
-    background:#1A1C21; border-bottom:1px solid rgba(233,223,201,.12);
-    font:11.5px/1.4 ui-monospace,Consolas,monospace; color:#9DA3AD;
-  }
-  .scan-urlbar .dot{ width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 8px rgba(126,156,72,.8); flex:none; }
-  .scan-urlbar .url{ color:#D8D2C4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .scan-urlbar a{ margin-left:auto; color:var(--amber); text-decoration:none; border:1px solid rgba(196,142,76,.5); padding:3px 9px; border-radius:999px; font-size:11px; flex:none; }
-  .scan-body{ padding:16px 18px 14px; overflow:auto; max-height:calc(92vh - 44px); }
+  .scan-body{ padding:18px 20px 16px; overflow:auto; max-height:92vh; }
   .scan-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px; }
   .scan-head h2{ font-size:22px; letter-spacing:.5px; margin:0; }
   .scan-head .scan-sub{ color:#8E9198; font-size:12px; margin:4px 0 0; }
@@ -311,126 +336,289 @@
   }
   #loading .load-bar{ width:320px; max-width:80%; height:8px; border-radius:99px; background:var(--panel2); margin:18px auto 0; overflow:hidden; }
   #loading .load-fill{ height:100%; width:0%; background:var(--green); border-radius:99px; transition:width .3s; }
-  #loadMsg{ margin-top:10px; font-size:12.5px; color:var(--muted); }
+  #loadMsg{ margin-top:12px; font-size:12px; color:var(--muted); letter-spacing:1px; }
   #loadErr{ color:#E08A7A; font-size:13px; margin-top:12px; display:none; }
-  #loadErr a{ color:var(--cream); }
-  /* footer */
-  .site-footer{
-    padding:26px 24px 40px; border-top:1px solid rgba(126,156,72,.22);
-    text-align:center; color:var(--muted); font-size:12.5px;
+  .hud-sub{ font-size:10.5px; color:var(--muted); letter-spacing:.3px; }
+  /* ---------- 研究终端（爷爷的野外终端，CRT 风格） ---------- */
+  #terminalScreen{ z-index:34; background:rgba(3,8,6,.74); backdrop-filter:blur(3px); }
+  .term-shell{
+    width:min(1000px,95vw); height:min(700px,88vh);
+    display:flex; flex-direction:column; overflow:hidden;
+    background:radial-gradient(120% 100% at 50% 0%, #0e1f16 0%, #070f0a 70%);
+    border:1px solid rgba(126,220,150,.32);
+    border-radius:14px;
+    box-shadow:0 0 0 1px rgba(0,0,0,.7), 0 34px 90px rgba(0,0,0,.66), inset 0 0 120px rgba(70,210,130,.05);
+    color:#BDE9CE;
+    font-family:ui-monospace,"Cascadia Mono","Consolas","Microsoft YaHei",monospace;
   }
-  .site-footer a{ color:var(--green2); text-decoration:none; }
-  .site-footer a:hover{ text-decoration:underline; }
-  .foot-chips{ display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin-top:12px; }
-  .foot-chip{ font-size:11px; background:var(--panel); border:1px solid rgba(233,223,201,.12); border-radius:999px; padding:3px 10px; color:var(--muted); }
+  .term-bar{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:11px 16px; border-bottom:1px solid rgba(126,220,150,.2);
+    background:rgba(126,220,150,.055);
+  }
+  .term-title{ font-size:12.5px; letter-spacing:1.4px; color:#9FF0BB; display:flex; align-items:center; gap:8px; }
+  .term-title::before{ content:''; width:8px; height:8px; border-radius:50%; background:#7EE29C; box-shadow:0 0 10px #7EE29C; animation:termPulse 1.6s infinite; }
+  @keyframes termPulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
+  .term-tabs{ display:flex; gap:4px; }
+  .term-tab{
+    font:inherit; font-size:12px; cursor:pointer; color:#79B793;
+    padding:5px 13px; border-radius:7px; border:1px solid transparent; background:transparent;
+    transition:background .16s, color .16s, border-color .16s;
+  }
+  .term-tab:hover{ background:rgba(126,220,150,.1); color:#CFF6DF; }
+  .term-tab.on{ color:#E4FFF0; border-color:rgba(126,220,150,.5); background:rgba(126,220,150,.15); }
+  .term-hint{ margin-left:auto; font-size:11px; color:#5E8A70; letter-spacing:.4px; }
+  .term-body{
+    flex:1; min-height:0; display:grid; grid-template-columns:250px 1fr;
+  }
+  .term-side{
+    border-right:1px solid rgba(126,220,150,.16); overflow:auto; padding:12px 10px;
+    background:rgba(0,0,0,.16);
+  }
+  .term-side::-webkit-scrollbar, .term-detail::-webkit-scrollbar{ width:8px; }
+  .term-side::-webkit-scrollbar-thumb, .term-detail::-webkit-scrollbar-thumb{ background:rgba(126,220,150,.22); border-radius:99px; }
+  .term-side h4{ margin:2px 6px 8px; font-size:10.5px; letter-spacing:1.6px; color:#5E8A70; font-weight:600; }
+  .term-item{
+    display:flex; align-items:center; gap:8px; width:100%; text-align:left;
+    font:inherit; font-size:12.5px; cursor:pointer; color:#9FCFAF;
+    padding:7px 10px; border-radius:8px; border:1px solid transparent; background:transparent;
+    transition:background .14s, color .14s;
+  }
+  .term-item:hover{ background:rgba(126,220,150,.1); color:#D8FBE8; }
+  .term-item.on{ background:rgba(126,220,150,.15); border-color:rgba(126,220,150,.4); color:#E9FFF4; }
+  .term-item .dotm{ width:6px; height:6px; border-radius:50%; background:#3E6B52; flex:none; }
+  .term-item.done .dotm{ background:#7EE29C; box-shadow:0 0 8px rgba(126,226,156,.7); }
+  .term-item .tagm{ margin-left:auto; font-size:9.5px; padding:1px 6px; border-radius:99px; background:rgba(126,220,150,.14); color:#8FD3A6; }
+  .term-detail{ overflow:auto; padding:18px 22px 22px; }
+  .term-detail h3{ margin:0 0 4px; font-size:16px; color:#DFFBEC; font-weight:700; letter-spacing:.4px; }
+  .term-detail .sub{ font-size:11.5px; color:#6E9C81; margin-bottom:14px; letter-spacing:.3px; }
+  .code-block{
+    position:relative; margin:0 0 14px; padding:13px 15px; border-radius:10px;
+    background:rgba(4,12,8,.78); border:1px solid rgba(126,220,150,.2);
+    color:#BFF0CE; font-size:13px; line-height:1.65; white-space:pre; overflow:auto;
+  }
+  .code-block::before{ content:'PY'; position:absolute; top:7px; right:11px; font-size:9px; letter-spacing:1.4px; color:#3E6B52; }
+  .term-note{
+    font-size:12.5px; line-height:1.7; color:#93C7A7;
+    border-left:2px solid rgba(126,220,150,.35); padding:2px 0 2px 12px; margin-bottom:18px;
+  }
+  .q-title{ font-size:12.5px; color:#CDEBDA; margin-bottom:9px; line-height:1.6; }
+  .q-opts{ display:flex; flex-direction:column; gap:8px; }
+  .q-opt{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    font:inherit; font-size:13px; cursor:pointer; color:#A9D9BC;
+    padding:11px 13px; border-radius:9px; border:1px solid rgba(126,220,150,.22); background:rgba(126,220,150,.05);
+    transition:background .14s, border-color .14s, color .14s;
+  }
+  .q-opt:hover:not(:disabled){ background:rgba(126,220,150,.13); border-color:rgba(126,220,150,.5); color:#E9FFF4; }
+  .q-opt .qk{ flex:none; width:20px; height:20px; border-radius:5px; display:grid; place-items:center; font-size:11px; background:rgba(126,220,150,.16); color:#8FD3A6; }
+  .q-opt.ok{ border-color:rgba(126,226,156,.7); background:rgba(126,226,156,.16); color:#EAFFF4; }
+  .q-opt.ok .qk{ background:#7EE29C; color:#07210F; }
+  .q-opt.no{ border-color:rgba(224,138,122,.6); background:rgba(224,138,122,.12); color:#F2C8BE; }
+  .q-opt.no .qk{ background:#E08A7A; color:#2A0F0B; }
+  .q-opt:disabled{ cursor:default; opacity:.72; }
+  .q-explain{
+    margin-top:13px; padding:11px 13px; border-radius:9px; font-size:12.5px; line-height:1.7;
+    background:rgba(126,220,150,.09); border:1px solid rgba(126,220,150,.24); color:#BEEBD1;
+  }
+  .q-explain.bad{ background:rgba(224,138,122,.1); border-color:rgba(224,138,122,.3); color:#F0CFC5; }
+  .term-foot{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    padding:10px 16px; border-top:1px solid rgba(126,220,150,.18); background:rgba(0,0,0,.22);
+    font-size:11.5px; color:#6E9C81;
+  }
+  .term-btn{
+    font:inherit; font-size:12px; cursor:pointer; color:#CFF6DF;
+    padding:6px 14px; border-radius:8px; border:1px solid rgba(126,220,150,.4); background:rgba(126,220,150,.12);
+    transition:background .14s;
+  }
+  .term-btn:hover{ background:rgba(126,220,150,.24); }
+  .term-btn.ghost{ border-color:rgba(126,220,150,.2); background:transparent; color:#84B497; }
+  .term-empty{ padding:34px 10px; text-align:center; font-size:12.5px; color:#5E8A70; line-height:1.8; }
+  .ach-list{ display:flex; flex-direction:column; gap:8px; }
+  .ach{
+    display:flex; align-items:center; gap:12px; padding:11px 13px; border-radius:9px;
+    border:1px solid rgba(126,220,150,.16); background:rgba(255,255,255,.02); color:#7FA890;
+  }
+  .ach.done{ border-color:rgba(126,226,156,.5); background:rgba(126,226,156,.1); color:#D8FBE8; }
+  .ach-mark{ flex:none; width:22px; height:22px; border-radius:6px; display:grid; place-items:center; font-size:12px; background:rgba(255,255,255,.06); color:#5E8A70; }
+  .ach.done .ach-mark{ background:#7EE29C; color:#07210F; font-weight:700; }
+  .ach-tx{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .ach-tx b{ font-size:13px; font-weight:700; }
+  .ach-tx em{ font-style:normal; font-size:11.5px; color:#6E9C81; }
+  .ach.done .ach-tx em{ color:#9FCFAF; }
+  .ach-reward{ margin-left:auto; flex:none; font-size:12px; color:#F0C648; }
+  @media (max-width:760px){
+    .term-body{ grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+    .term-side{ max-height:38%; border-right:none; border-bottom:1px solid rgba(126,220,150,.16); }
+  }
+
+  /* ---------- HUD 里的弹药 / 连击 / 分数胶囊 ---------- */
+  .chip.ammo{ color:#F0C648; }
+  .chip.combo{
+    color:#FFD36B; border-color:rgba(240,198,72,.55);
+    background:rgba(240,198,72,.16); box-shadow:0 0 16px rgba(240,198,72,.28);
+    animation:comboPop .32s ease-out;
+  }
+  @keyframes comboPop{ 0%{ transform:scale(.72) } 60%{ transform:scale(1.14) } 100%{ transform:scale(1) } }
+  .chip.score{ color:#9FD4E8; }
+  .chip.term{ cursor:pointer; pointer-events:auto; color:#9FF0BB; border-color:rgba(126,220,150,.4); background:rgba(126,220,150,.1); }
+  .chip.term:hover{ background:rgba(126,220,150,.2); }
+  .chip.empty{ opacity:.42; }
+
+  /* 世界里的终端：走近会亮起 */
+  #termPrompt{
+    position:absolute; z-index:12; left:50%; bottom:22%; transform:translateX(-50%);
+    display:none; align-items:center; gap:8px; pointer-events:none;
+    padding:7px 15px; border-radius:99px; font-size:12.5px; letter-spacing:.5px;
+    background:rgba(8,24,16,.82); border:1px solid rgba(126,220,150,.45); color:#CFF6DF;
+    box-shadow:0 0 26px rgba(70,210,130,.22);
+  }
+  #termPrompt.on{ display:flex; }
+  #termPrompt kbd{
+    font:inherit; font-size:11px; padding:1px 7px; border-radius:5px;
+    background:rgba(126,220,150,.2); border:1px solid rgba(126,220,150,.4); color:#E9FFF4;
+  }
+
+  /* 故事面板里的 Python 卡片 */
+  .story-py{
+    margin:14px 0 4px; padding:12px 14px; border-radius:10px;
+    background:rgba(6,14,10,.7); border:1px solid rgba(126,220,150,.26);
+  }
+  .story-py b{ display:block; font-size:11px; letter-spacing:1.2px; color:#7EE29C; margin-bottom:8px; font-weight:600; }
+  .story-py pre{
+    margin:0 0 9px; padding:10px 12px; border-radius:8px; background:rgba(0,0,0,.4);
+    color:#BFF0CE; font-size:12.5px; line-height:1.6; white-space:pre; overflow:auto;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  }
+  .story-py span{ display:block; font-size:12px; line-height:1.7; color:#93C7A7; }
 </style>
 </head>
 <body>
 
-<header class="site-header">
-  <a class="brand" href="https://polyfork.dev/" target="_blank" rel="noopener">
-    <span class="brandMark">P</span>
-    <span class="brandWord">Polyfork <em>× 史前山谷</em></span>
-  </a>
-  <nav class="site-nav">
-    <a class="nav-btn" href="https://polyfork.dev/assets" target="_blank" rel="noopener">素材库</a>
-    <a class="nav-btn" href="https://polyfork.dev/kits" target="_blank" rel="noopener">套件</a>
-    <a class="nav-btn" href="https://polyfork.dev/kit/prehistoric-valley-8638dc" target="_blank" rel="noopener">史前山谷套件</a>
-    <a class="nav-btn primary" id="btn-restart" href="javascript:location.reload()">重新开始</a>
-  </nav>
-</header>
-
-<section class="hero">
-  <span class="kicker">OPEN WORLD · 3D DINOSAUR DEFENSE</span>
-  <h1>史前山谷 <span>黑爪偷猎队</span></h1>
-  <p>一伙非法偷猎者盯上了这座活着的山谷：他们把恐龙装进铁笼，运出岛去卖钱。十年前，爷爷追捕他们失败了。今天，你带着爷爷留下的麻醉枪回来——救回恐龙蛋，把这群人赶出山谷。</p>
-  <div class="tags">
-    <span class="tag">WASD 移动</span><span class="tag">鼠标 视角</span><span class="tag">左键 麻醉枪</span>
-    <span class="tag">Shift 冲刺</span><span class="tag">空格 跳跃</span><span class="tag">6 名偷猎者</span>
-  </div>
-</section>
-
 <main class="game-wrap" id="gameWrap">
   <canvas id="game"></canvas>
 
-  <!-- HUD -->
-  <div class="hud-panel" id="hud-left">
-    <div class="hud-card">
-      <div class="row"><span class="dot hp"></span><span class="hud-lab">体力</span><span class="hud-val" id="hudHp">100</span></div>
-      <div class="hpbar"><i id="hudHpBar"></i></div>
-      <div class="row"><span class="dot foe"></span><span class="hud-lab">偷猎者</span><span class="hud-val" id="hudFoes">6 / 6</span></div>
-      <div class="row"><span class="dot egg"></span><span class="hud-lab">恐龙蛋</span><span class="hud-val" id="hudEggs">0 / 12</span></div>
-      <div class="row"><span class="dot amber"></span><span class="hud-lab">追捕笔记</span><span class="hud-val" id="hudAmber">0 / 6</span></div>
-      <div class="row"><span class="dot book"></span><span class="hud-lab">图鉴（可选）</span><span class="hud-val" id="hudBook">0 / 3</span></div>
-      <div class="row"><span class="dot trex"></span><span class="hud-lab">霸王龙距离</span><span class="hud-val" id="hudRex">—</span></div>
+  <!-- HUD：常驻只留状态胶囊，任务 / 操作默认收起 -->
+  <div class="hud-layer">
+    <div class="hud-top">
+      <div class="chips">
+        <div class="chip hp">
+          <span class="dot hp"></span><b id="hudHp">100</b>
+          <div class="hpbar"><i id="hudHpBar"></i></div>
+        </div>
+        <div class="chip foe" title="剩余偷猎者"><span class="dot foe"></span><b id="hudFoes">6</b></div>
+        <div class="chip egg" title="恐龙蛋"><span class="dot egg"></span><b id="hudEggs">0/12</b></div>
+        <div class="chip amber" title="追捕笔记"><span class="dot amber"></span><b id="hudAmber">0/6</b></div>
+        <div class="chip book" title="图鉴"><span class="dot book"></span><b id="hudBook">0/3</b></div>
+        <div class="chip gun" title="麻醉枪等级"><span class="dot hp"></span>枪 <b id="hudGunLv">1</b></div>
+        <div class="chip ammo" title="麻醉镖"><span class="dot egg"></span>镖 <b id="hudAmmo">45</b></div>
+        <div class="chip score" title="分数"><b id="hudScore">0</b> 分</div>
+        <div class="chip combo" id="chipCombo" hidden title="连续击倒">连击 <b id="hudCombo">0</b></div>
+        <div class="chip buff" id="chipBuff" hidden title="答题增益">增益 <b id="hudBuff">0</b>s</div>
+        <div class="chip alert" id="chipRex" hidden><span class="dot trex"></span>赤吼 <b id="hudRex">—</b></div>
+        <div class="chip term" id="chipTerm" title="爷爷的野外终端（F）">终端 <b>F</b></div>
+      </div>
+      <div class="hud-right">
+        <div class="clock" id="hudTime">00:00</div>
+        <div class="viewtag"><b id="viewMode">第三人称</b><em>V</em></div>
+        <div class="hud-sub" id="hudDist">已探索 0 m</div>
+      </div>
     </div>
-    <div class="hud-card quest-card" id="questCard">
-      <div class="quest-hd"><b>任务</b><span id="questCount">0 / 3</span></div>
-      <div class="quest-item active" id="qFoes">
-        <span class="q-mark" id="qFoesMark"></span>
-        <div class="q-tx">
-          <b>赶走「黑爪」偷猎队</b>
-          <em id="qFoesDesc">主线 · 击败 6 名偷猎者 · 0 / 6</em>
-          <div class="q-bar"><i id="qFoesBar"></i></div>
-        </div>
-      </div>
-      <div class="quest-item" id="qEggs">
-        <span class="q-mark" id="qEggsMark"></span>
-        <div class="q-tx">
-          <b>救回 12 枚被偷走的恐龙蛋</b>
-          <em id="qEggsDesc">支线 · 散落在山谷各处 · 0 / 12</em>
-          <div class="q-bar"><i id="qEggsBar"></i></div>
-        </div>
-      </div>
-      <div class="quest-item" id="qAmber">
-        <span class="q-mark" id="qAmberMark"></span>
-        <div class="q-tx">
-          <b>找回爷爷的 6 页追捕笔记</b>
-          <em id="qAmberDesc">支线 · 爷爷留下的手记 · 0 / 6</em>
-        </div>
-      </div>
-      <div class="quest-item optional" id="qBook">
-        <span class="q-mark" id="qBookMark"></span>
-        <div class="q-tx">
-          <b>小任务 · 观察 3 种恐龙</b>
-          <em id="qBookDesc">可选 · 不影响主线 · 0 / 3</em>
-        </div>
-      </div>
-      <div class="quest-foot" id="questFoot">击败全部 <b>6 名偷猎者</b>，把他们赶出山谷</div>
-    </div>
-  </div>
 
-  <div class="hud-panel" id="hud-right">
-    <div class="hud-card">
-      <div class="clock" id="hudTime">00:00</div>
-      <div class="hud-lab" id="hudDist">已探索 0 m</div>
-      <canvas id="compass" width="128" height="128"></canvas>
+    <!-- 任务：点开才展开 -->
+    <div class="panel side-left top">
+      <div class="p-tab" id="tabQuest"><span class="caret">▼</span><b>任务</b><span class="cnt" id="questCount">0 / 3</span></div>
+      <div class="p-body" id="questCard">
+        <div class="quest-item active" id="qFoes">
+          <span class="q-mark" id="qFoesMark"></span>
+          <div class="q-tx">
+            <b>赶走「黑爪」偷猎队</b>
+            <em id="qFoesDesc">主线 · 击败 6 名偷猎者 · 0 / 6</em>
+            <div class="q-bar"><i id="qFoesBar"></i></div>
+          </div>
+        </div>
+        <div class="quest-item" id="qEggs">
+          <span class="q-mark" id="qEggsMark"></span>
+          <div class="q-tx">
+            <b>救回 12 枚被偷走的恐龙蛋</b>
+            <em id="qEggsDesc">支线 · 散落在山谷各处 · 0 / 12</em>
+            <div class="q-bar"><i id="qEggsBar"></i></div>
+          </div>
+        </div>
+        <div class="quest-item" id="qAmber">
+          <span class="q-mark" id="qAmberMark"></span>
+          <div class="q-tx">
+            <b>找回爷爷的 6 页追捕笔记</b>
+            <em id="qAmberDesc">支线 · 爷爷留下的手记 · 0 / 6</em>
+          </div>
+        </div>
+        <div class="quest-item optional" id="qBook">
+          <span class="q-mark" id="qBookMark"></span>
+          <div class="q-tx">
+            <b>小任务 · 观察 3 种恐龙</b>
+            <em id="qBookDesc">可选 · 不影响主线 · 0 / 3</em>
+          </div>
+        </div>
+        <div class="quest-foot" id="questFoot">击败全部 <b>6 名偷猎者</b>，把他们赶出山谷</div>
+      </div>
+    </div>
+
+    <!-- 操作：点开才展开 -->
+    <div class="panel side-left bottom">
+      <div class="p-tab" id="tabHelp"><span class="caret">▲</span><b>操作</b></div>
+      <div class="p-body wide" id="helpCard">
+        <div class="keylist">
+          <div><k>W A S D</k><span>移动</span></div>
+          <div><k>鼠标</k><span>转动视角</span></div>
+          <div><k>左键</k><span>射击</span></div>
+          <div><k>右键</k><span>瞄准</span></div>
+          <div><k>V</k><span>第一 / 第三人称</span></div>
+          <div><k>Q</k><span>任务面板</span></div>
+          <div><k>H</k><span>操作面板</span></div>
+          <div><k>Shift</k><span>冲刺</span></div>
+          <div><k>空格</k><span>跳跃</span></div>
+          <div><k>E</k><span>图鉴</span></div>
+          <div><k>F</k><span>研究终端</span></div>
+          <div><k>M</k><span>行踪图</span></div>
+          <div><k>Esc</k><span>暂停</span></div>
+        </div>
+      </div>
     </div>
   </div>
 
   <div id="toast"></div>
   <div id="danger"></div>
   <div id="hitflash"></div>
-  <div id="crosshair"><i></i><i></i></div>
-  <div id="hint"><b>WASD</b> 移动 · <b>鼠标</b> 视角 · <b>左键</b> 麻醉枪射击 · <b>Shift</b> 冲刺 · <b>空格</b> 跳跃 · <b>E</b> 图鉴 · <b>M</b> 行踪图 · <b>Esc</b> 暂停</div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmark"><i></i><i></i><i></i><i></i></div>
 
   <div id="mini-wrap"><canvas id="minimap" width="190" height="190"></canvas></div>
+  <div id="termPrompt"><kbd>F</kbd><span>使用爷爷的野外终端</span></div>
 
   <!-- start -->
   <div class="overlay" id="startScreen">
-    <div class="ov-card">
-      <h2>恐龙谷 · <span class="dino">黑爪偷猎队</span></h2>
-      <p class="ov-sub">一伙非法偷猎者把恐龙装进铁笼，运出山谷卖钱。十年前爷爷追捕他们失败，今天轮到你了。</p>
-      <div class="ov-list">
-        <div><span class="k">主线</span><span>赶走分散在恐龙谷各处的 <b style="color:#E08A7A">6 名偷猎者</b>（营地里是他们的头目，其余守在东侧丛林、北面坡地和海岸）：逐个击倒，别伤到恐龙</span></div>
-        <div><span class="k">支线</span><span>救回被他们装箱的 <b style="color:#F0C648">12 枚恐龙蛋</b>，让它们回到巢穴</span></div>
-        <div><span class="k">笔记</span><span>找到 <b style="color:#D98A2B">6 页追捕笔记</b>，看爷爷当年查到了什么</span></div>
-        <div><span class="k">小任务</span><span>顺手观察 <b style="color:#7FD0E8">3 种史前生物</b>（可选，不影响主线，靠近就能自动记录）</span></div>
-        <div><span class="k">行踪图</span><span>按 <b style="color:#C48E4C">M</b> 打开实时行踪地图：看你与 6 名偷猎者的位置、移动轨迹和谁正在追你</span></div>
-        <div><span class="k">霸王龙</span><span>东侧高地的霸王龙「赤吼」只是远远守着巢，不会主动攻击，可以放心观察</span></div>
+    <div class="ov-card ov-start">
+      <div class="ov-kicker">史前山谷</div>
+      <h2>黑爪偷猎队</h2>
+      <p class="ov-sub">赶走 6 名偷猎者，救回 12 枚恐龙蛋。</p>
+      <button class="btn-big" id="btnStart">登 岛</button>
+      <div class="start-actions">
+        <button class="btn-ghost" id="btnHow">怎么玩？</button>
+        <button class="btn-ghost" id="btnUnlock">不锁定鼠标</button>
+        <button class="btn-ghost" id="btnExitStart">返回主游戏</button>
       </div>
-      <button class="btn-big" id="btnStart">登岛 · 赶走他们</button>
-      <br><button class="btn-ghost" id="btnUnlock">跳过引导直接开始（不锁定鼠标）</button>
+      <div class="start-more" id="startMore" hidden>
+        <div class="ov-list">
+          <div><span class="k">主线</span><span>击败分散在山谷各处的 <b style="color:#E08A7A">6 名偷猎者</b>，逐个击倒，别伤到恐龙</span></div>
+          <div><span class="k">支线</span><span>救回被他们装箱的 <b style="color:#F0C648">12 枚恐龙蛋</b>，找回 <b style="color:#D98A2B">6 页追捕笔记</b></span></div>
+          <div><span class="k">小任务</span><span>顺手观察 <b style="color:#7FD0E8">3 种史前生物</b>（可选，靠近自动记录）</span></div>
+          <div><span class="k">学习</span><span>出生点旁的旧电脑是爷爷的<b style="color:#9FF0BB">野外终端</b>（按 <b style="color:#9FF0BB">F</b>）。速查表能看 Python 知识点，图鉴研究能答题拿奖励，麻醉镖打光了就去练习场答题补弹</span></div>
+          <div><span class="k">成就</span><span>终端里还有 <b style="color:#F0C648">9 个成就</b>，解锁就加分：连击击退、无伤通关、速通山谷…</span></div>
+          <div><span class="k">操作</span><span>WASD 移动 · 鼠标视角 · 左键射击 · 右键瞄准 · V 切换视角 · Shift 冲刺 · 空格跳跃 · M 行踪图</span></div>
+          <div><span class="k">注意</span><span>东侧高地的霸王龙「赤吼」只是远远守着巢，不会主动攻击</span></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -441,6 +629,7 @@
       <p class="ov-sub">偷猎者的营地还在冒烟，但山谷重新归恐龙所有</p>
       <button class="btn-big" id="btnResume">继续战斗</button>
       <br><button class="btn-ghost" id="btnGiveUp">放弃本次探险（重来）</button>
+      <br><button class="btn-ghost" id="btnExit">返回主游戏</button>
     </div>
   </div>
 
@@ -454,6 +643,7 @@
         <div><span class="k">提示</span><span>正面硬拼会吃亏：一边后退一边用麻醉枪点射，三发就能放倒一名偷猎者；霸王龙不会攻击你，专心对付偷猎者</span></div>
       </div>
       <button class="btn-big" id="btnRespawn">从起点重生</button>
+      <br><button class="btn-ghost" id="btnExitCaught">返回主游戏</button>
     </div>
   </div>
 
@@ -466,25 +656,22 @@
         <div class="ov-stat"><b id="winTime">--</b><span>探险用时</span></div>
         <div class="ov-stat"><b id="winDist">--</b><span>探索距离</span></div>
         <div class="ov-stat"><b id="winScore">--</b><span>探索得分</span></div>
+        <div class="ov-stat"><b id="winResearch">--</b><span>研究物种</span></div>
       </div>
       <button class="btn-big" id="btnAgain">再玩一次</button>
       <br><button class="btn-ghost" id="btnCloseWin">查看山谷（自由漫游）</button>
+      <br><button class="btn-ghost" id="btnExitWin">返回主游戏</button>
     </div>
   </div>
 
   <!-- M 观察器：黑爪通缉档案（仿网页） -->
   <div class="overlay" id="scannerScreen" hidden>
     <div class="scan-shell">
-      <div class="scan-urlbar">
-        <span class="dot"></span>
-        <span class="url">polyfork.dev/asset/egg-poacher-428c56</span>
-        <a href="https://polyfork.dev/asset/egg-poacher-428c56" target="_blank" rel="noopener">打开素材页</a>
-      </div>
       <div class="scan-body">
         <div class="scan-head">
           <div>
-            <h2>黑爪行踪图 · 实时</h2>
-            <p class="scan-sub">6 名偷猎者 · 打开地图时他们仍在移动 · 每 0.1 秒刷新</p>
+            <h2>黑爪档案 · 实时追踪</h2>
+            <p class="scan-sub">6 名偷猎者 · 位置实时刷新</p>
           </div>
           <div class="scan-live"><i></i>LIVE</div>
         </div>
@@ -503,7 +690,7 @@
           </div>
           <div class="scan-roster" id="scanList"></div>
         </div>
-        <div class="scan-foot"><span>按 M 关闭行踪图 · 关闭后回到第一人称继续游戏</span><span>人物素材：Polyfork「Egg Poacher」</span></div>
+        <div class="scan-foot"><span>按 M 关闭行踪图</span></div>
       </div>
     </div>
   </div>
@@ -521,35 +708,55 @@
     </div>
   </div>
 
+  <!-- F 研究终端：爷爷留下的野外终端（速查表 / 图鉴研究 / 练习场） -->
+  <div class="overlay" id="terminalScreen" hidden>
+    <div class="term-shell">
+      <div class="term-bar">
+        <span class="term-title">爷爷的野外终端</span>
+        <div class="term-tabs">
+          <button class="term-tab on" data-term-tab="cheat">速查表</button>
+          <button class="term-tab" data-term-tab="dex">图鉴研究</button>
+          <button class="term-tab" data-term-tab="train">练习场</button>
+          <button class="term-tab" data-term-tab="achieve">成就 0/9</button>
+        </div>
+        <span class="term-hint">F 关闭 · Esc 关闭</span>
+      </div>
+      <div class="term-body">
+        <div class="term-side" id="termSide"></div>
+        <div class="term-detail" id="termDetail"></div>
+      </div>
+      <div class="term-foot">
+        <span id="termStatus">终端在线 · 爷爷的旧笔记本还剩最后一点电</span>
+        <span style="display:flex;gap:8px">
+          <button class="term-btn ghost" id="termClose">关闭终端 (F)</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
   <!-- loading -->
   <div class="overlay" id="loading">
-    <div class="ov-card">
-      <h2>正在从 Polyfork 拉取素材…</h2>
-      <p class="ov-sub">加载史前山谷套件 58 个低多边形 3D 素材 + three.js 引擎</p>
+    <div class="ov-card ov-load">
+      <h2>正在准备山谷…</h2>
       <div class="load-bar"><div class="load-fill" id="loadFill"></div></div>
-      <div id="loadMsg">连接素材 CDN…</div>
-      <div id="loadErr">素材加载失败。请检查网络后 <a href="javascript:location.reload()">刷新重试</a>。若反复失败，可稍后直接访问 <a href="https://polyfork.dev" target="_blank">polyfork.dev</a> 确认服务可用。</div>
+      <div id="loadMsg">加载资源中</div>
+      <div id="loadErr"></div>
     </div>
   </div>
 </main>
 
-<footer class="site-footer">
-  <div>本页面由 <a href="https://polyfork.dev/" target="_blank" rel="noopener">polyfork.dev</a> 拉取素材构建 —— 全部低多边形模型均为 AI 原生程序化素材，免费、可商用、无需署名。</div>
-  <div class="foot-chips" id="footChips"></div>
-  <div style="margin-top:12px; color:#565a63">代码与玩法：豆包 AI · 素材：Polyfork Prehistoric Valley Kit · 引擎：three.js</div>
-</footer>
-
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.180.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.180.0/examples/jsm/"
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/three-addons/"
   }
 }
 </script>
 
 <script type="module">
 import * as THREE from 'three';
+import { PY_CARDS, PY_QUESTIONS, SPECIES_PY, NOTEBOOK_PY, cardById, pickQuestion } from './py-lessons.mjs?v=1';
 
 /* ============================================================
    工具：噪声 / 数学
@@ -684,9 +891,11 @@ const Sound = {
 };
 
 /* ============================================================
-   加载 Polyfork 素材（史前山谷套件 60 件）
+   加载模型素材（史前山谷套件 60 件）
+   全部带本地副本：优先本地秒开，失败再回落线上
 ============================================================ */
 const CDN = 'https://polyfork.dev/cdn/';
+const LOCAL = './vendor/assets/';
 const SRC = {
   trex:'tyrannosaurus-rex-adf79f', brachio:'brachiosaurus-f795d5', trike:'triceratops-6ce6f5',
   stego:'stegosaurus-96f08c', raptor:'velociraptor-094793', para:'parasaurolophus-c27741',
@@ -727,13 +936,18 @@ async function importWithTimeout(url, ms){
 }
 async function loadOne(k, id){
   let lastErr;
-  for (let attempt = 0; attempt < 2; attempt++){
+  const sources = [LOCAL + id + '.mjs', CDN + id + '.mjs'];
+  for (const url of sources){
     try {
-      const url = CDN + id + '.mjs' + (attempt ? ('?r=' + Date.now()) : '');
       MOD[k] = await importWithTimeout(url, 20000);
       return;
     } catch(e){ lastErr = e; }
   }
+  // 线上再试一次（带时间戳绕缓存）
+  try {
+    MOD[k] = await importWithTimeout(CDN + id + '.mjs' + '?r=' + Date.now(), 20000);
+    return;
+  } catch(e){ lastErr = e; }
   throw new Error('素材 ' + id + ' 加载失败: ' + ((lastErr && lastErr.message) || lastErr));
 }
 async function loadAll(){
@@ -745,24 +959,25 @@ async function loadAll(){
       await loadOne(k, id);
       loadedN++;
       loadFill.style.width = (loadedN/entries.length*100) + '%';
-      loadMsg.textContent = `已加载 ${loadedN}/${entries.length} 个素材…`;
     }
   });
   await Promise.all(workers);
 }
-loadMsg.textContent = '连接素材 CDN…';
 
 /* ============================================================
    场景搭建
 ============================================================ */
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const PR_CAP = Math.min(devicePixelRatio || 1, 1.6);
+let prCur = PR_CAP;
+renderer.setPixelRatio(prCur);
 renderer.setSize(canvas.clientWidth, canvas.clientHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
+renderer.autoClear = false;   // 第一人称武器单独一层绘制：先画世界，再清深度画武器
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8FC5E8);
@@ -770,6 +985,84 @@ scene.fog = new THREE.Fog(0xC9DDEA, 150, 470);
 
 const camera = new THREE.PerspectiveCamera(72, canvas.clientWidth/canvas.clientHeight, 0.1, 1400);
 camera.rotation.order = 'YXZ';
+
+/* ---- 视角系统：第三人称越肩 / 第一人称持枪 ----
+   相机朝向完全由 yaw + pitch 决定（不再 lookAt 角色），
+   所以屏幕正中的准星永远等于真实弹道方向，角色不会挡住瞄准。 */
+const VIEW = {
+  mode: 'third',      // third | first
+  aim: false,         // 右键瞄准
+  fovCur: 74,
+  recoil: 0,          // 后坐（视觉）
+  shake: 0,           // 抖动
+  spread: 0           // 准星张开量
+};
+/* 第一人称武器层：独立场景 + 独立相机，清深度后绘制，永远不会插进墙里 */
+const viewScene = new THREE.Scene();
+const viewCamera = new THREE.PerspectiveCamera(58, canvas.clientWidth/canvas.clientHeight, 0.01, 12);
+let viewRoot = null, viewMuzzle = null, viewPose = null;
+/* 第一人称持枪姿态：腰射在画面右下角，举枪时收到中线附近（渐进式：越瞄准越收敛） */
+const FP_POSE = {
+  hip: { p:[0.155,-0.255,-0.780], r:[0.035,0.026,0.018] },
+  ads: { p:[0.045,-0.170,-0.600], r:[0.028,0.012,0.006] }
+};
+
+function limb(from, to, w, mat){
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = Math.max(0.02, dir.length());
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(w, w*1.08, len, 9), mat);
+  m.position.copy(from).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.clone().normalize());
+  return m;
+}
+function buildViewmodel(){
+  if (!MOD.rifle || viewRoot) return;
+  try{
+    viewRoot = new THREE.Group();                 // 呼吸 / 后坐的微动层
+    const key = new THREE.DirectionalLight(0xFFF2DC, 2.6); key.position.set(-0.7, 1.1, 0.9);
+    viewScene.add(key);
+    viewScene.add(new THREE.HemisphereLight(0xD6E9FF, 0x4B4436, 1.25));
+
+    viewPose = new THREE.Group();                 // 腰射 / 举枪的姿态层
+    viewPose.position.set(...FP_POSE.hip.p);
+    viewPose.rotation.set(...FP_POSE.hip.r);
+    viewRoot.add(viewPose);
+
+    const gun = MOD.rifle.createAsset();
+    gun.scale.setScalar(0.5);
+    gun.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.receiveShadow=false; o.frustumCulled=false; } });
+    // 素材模型枪口朝 +Z，第一人称要朝屏幕正前方（-Z）：绕 Y 轴转 180°
+    gun.rotation.set(0, Math.PI, 0);
+    gun.position.set(0, -0.09, 0);        // 枪管轴线抬到视角附近
+    viewPose.add(gun);
+
+    const skin = new THREE.MeshStandardMaterial({ color:0xE8B88A, roughness:.95 });
+    const sleeve = new THREE.MeshStandardMaterial({ color:0x6E7A46, roughness:.95 });
+    // 右手握把：手掌贴在握把上，前臂从画面右下角伸入（大部分在画外，只露一小截）
+    const handR = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), skin);
+    handR.position.set(0.004, -0.052, 0.086);
+    handR.scale.set(1, 1.35, 1);
+    viewPose.add(handR);
+    viewPose.add(limb(new THREE.Vector3(0.100,-0.260,0.420), new THREE.Vector3(0.004,-0.054,0.088), 0.031, sleeve));
+    // 左手托住护木：手臂从左下角贴着枪身下方掠过
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), skin);
+    handL.position.set(-0.004, -0.022, -0.122);
+    handL.scale.set(1, 1.25, 1);
+    viewPose.add(handL);
+    viewPose.add(limb(new THREE.Vector3(0.060,-0.170,0.300), new THREE.Vector3(-0.004,-0.024,-0.118), 0.026, sleeve));
+
+    viewMuzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map:FOE_GLOW_TEX, color:0xFFD79A,
+      transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false, toneMapped:false }));
+    viewMuzzle.scale.set(0.11,0.11,1);
+    viewMuzzle.position.set(0, 0.019, -0.30);
+    viewMuzzle.visible = false;
+    viewPose.add(viewMuzzle);
+
+    viewScene.add(viewRoot);
+    viewRoot.visible = false;
+    window.__viewRoot = viewRoot;
+  }catch(e){ console.warn('viewmodel failed', e); }
+}
 
 /* --- 天空穹顶 --- */
 {
@@ -790,10 +1083,10 @@ camera.rotation.order = 'YXZ';
 /* --- 灯光 --- */
 const sun = new THREE.DirectionalLight(0xFFE9C4, 2.3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.near = 10; sun.shadow.camera.far = 320;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 10; sun.shadow.camera.far = 260;
 const sc = sun.shadow.camera;
-sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75;
+sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70;
 scene.add(sun); scene.add(sun.target);
 const hemi = new THREE.HemisphereLight(0xBBDDFF, 0x5A6B44, 0.85);
 scene.add(hemi);
@@ -942,6 +1235,11 @@ function tooClose(x, z, r){
   for (const p of placed) if (dist2(p.x,p.z,x,z) < (p.r+r)) return true;
   return false;
 }
+/* 细小植被不投影：阴影主要交给树木 / 岩石 / 恐龙，能省下大量阴影 draw call */
+const SOFT_SHADOW_PROPS = new Set([
+  'fern','reed','horsetail','moss','lily','lotus','litter','mushroom',
+  'willi','williShrub','vine','fungus','rStone','driftwood','trackway','egg','amber','cycad'
+]);
 function scatter(key, count, opts={}){
   const { r=10, minY=0.8, maxY=60, scaleMin=0.75, scaleMax=1.3, avoid=[], spacing=6 } = opts;
   let n = 0, tries = 0;
@@ -958,7 +1256,7 @@ function scatter(key, count, opts={}){
     g.scale.setScalar(s);
     g.rotation.y = Math.random()*Math.PI*2;
     g.position.set(x, h, z);
-    setShadows(g, true, true);
+    setShadows(g, !SOFT_SHADOW_PROPS.has(key), true);
     scene.add(g);
     addCollider(g);
     placed.push({x, z, r:spacing});
@@ -990,7 +1288,7 @@ function scatterAround(key, cx, cz, count, radius, opts={}){
     g.scale.setScalar(smin + Math.random()*(smax - smin));
     g.rotation.y = Math.random()*Math.PI*2;
     g.position.set(x, h, z);
-    setShadows(g, true, true);
+    setShadows(g, !SOFT_SHADOW_PROPS.has(key), true);
     scene.add(g);
     addCollider(g);
     n++;
@@ -1010,7 +1308,7 @@ function waterScatter(key, cx, cz, count, radius, y = 0.18, opts={}){
     g.scale.setScalar(smin + Math.random()*(smax - smin));
     g.rotation.y = Math.random()*Math.PI*2;
     g.position.set(x, y, z);
-    setShadows(g, true, true);
+    setShadows(g, !SOFT_SHADOW_PROPS.has(key), true);
     scene.add(g);
     n++;
   }
@@ -1133,6 +1431,65 @@ function glowMarker(color){
   g.add(ring); g.add(orb);
   return { group:g, orb };
 }
+
+/* ============================================================
+   爷爷的野外终端：出生点旁边那台还在响的旧电脑
+============================================================ */
+const TERM_POS = { x: 6, z: 118 };
+let termMarker = null;
+
+function buildFieldTerminal(x, z){
+  const base = findDryGround(x, z, 0.5);
+  TERM_POS.x = base.x; TERM_POS.z = base.z;
+  const y = terrainHeight(base.x, base.z);
+  // 屏幕朝向出生点，玩家一走近就能看见
+  const yaw = Math.atan2(SPAWN.x - base.x, SPAWN.z - base.z);
+  const shellMat = new THREE.MeshStandardMaterial({ color:0x44504A, roughness:.74, metalness:.22 });
+  const darkMat  = new THREE.MeshStandardMaterial({ color:0x252C28, roughness:.9 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.26, .38, 1.15, 10), darkMat);
+  post.position.set(base.x, y + .57, base.z);
+  post.castShadow = true; post.receiveShadow = true;
+  scene.add(post);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.02, .74), shellMat);
+  body.position.set(base.x, y + 1.50, base.z);
+  body.rotation.y = yaw;
+  body.rotation.x = -0.10;
+  body.castShadow = true; body.receiveShadow = true;
+  scene.add(body);
+  addCollider(body);
+  buildTerminalScreen(body);
+  const marker = glowMarker(0x7EE29C);
+  marker.group.position.set(base.x, y + .02, base.z);
+  scene.add(marker.group);
+  termMarker = marker;
+}
+
+function buildTerminalScreen(host){
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 160;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#04120A'; ctx.fillRect(0, 0, 256, 160);
+  ctx.fillStyle = 'rgba(126,226,156,.10)';
+  for (let i = 0; i < 160; i += 4) ctx.fillRect(0, i, 256, 1);
+  ctx.fillStyle = '#A6FFC4';
+  ctx.font = '600 19px Consolas, "Courier New", monospace';
+  ctx.fillText('FIELD TERMINAL', 16, 32);
+  ctx.fillStyle = '#8CF5AC';
+  ctx.font = '15px Consolas, "Courier New", monospace';
+  ctx.fillText('>>> import valley', 16, 68);
+  ctx.fillText('>>> help()', 16, 92);
+  ctx.fillText('>>> _', 16, 116);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.02, .66),
+    new THREE.MeshBasicMaterial({ map: tex, toneMapped:false })
+  );
+  screen.position.set(0, .08, .38);
+  host.add(screen);
+}
+
+
 function makeCollectibles(){
   for (const p of EGG_POS){
     const fp = findGround(p.x, p.z, 0.8);
@@ -1210,7 +1567,7 @@ function spawnDino(key, x, z, opts={}){
   const fp = key==='coela'||key==='plesio' ? findGround(x, z, -10) : findDryGround(x, z, 0.6);
   g.position.set(fp.x, key==='coela'||key==='plesio' ? -2 : terrainHeight(fp.x, fp.z), fp.z);
   g.rotation.y = Math.random()*Math.PI*2;
-  setShadows(g, true, true);
+    setShadows(g, !SOFT_SHADOW_PROPS.has(key), true);
   scene.add(g);
   const binfo = bonesOf(g);
   if (binfo){
@@ -1318,6 +1675,7 @@ let killedPoachers = 0;
 let winQueued = false;
 let muzzleT = 0;
 let muzzle = null;
+let viewMuzzleT = 0;
 let lastPoachAlarm = 0;
 let lastFoeShot = 0;
 
@@ -1696,6 +2054,10 @@ function damagePlayer(n){
   if (scannerOpen) return;   // 查看行踪图时玩家停在原地，不结算伤害
   player.hp = Math.max(0, player.hp - n);
   player.lastHurt = performance.now();
+  if (player.combo > 0){
+    player.combo = 0;
+    toast('连击断了', 'amber');
+  }
   const hf = document.getElementById('hitflash');
   hf.style.opacity = '.85';
   setTimeout(()=>{ hf.style.opacity = '0'; }, 110);
@@ -1707,16 +2069,29 @@ function hitPoacher(p, dmg){
   p.hp -= dmg;
   p.flash = .2;
   Sound.tone(210,.08,'square',.16,110);
+  showHitMark();
   if (p.hp <= 0){
     p.alive = false;
     p.deadT = .9;
     p.bar.visible = false;
     killedPoachers++;
     Sound.down();
-    toast('击退一名偷猎者（' + killedPoachers + ' / ' + POACHER_TOTAL + '）', 'danger');
+    // 连续击倒：没挨打就一路加，挨打一次清零
+    player.combo++;
+    unlockAchievement('first');
+    if (player.combo >= 3) unlockAchievement('combo');
+    const bonus = player.combo * 8;
+    player.score += bonus;
+    addAmmo(10);
+    // 每击倒一名偷猎者，麻醉枪强化一级（伤害更高、射速更快）
+    let lv = '';
+    if (player.gunLv < GUN_MAX_LV){ player.gunLv++; lv = ' · 麻醉枪 Lv.' + player.gunLv; }
+    toast('击退偷猎者 ' + killedPoachers + ' / ' + POACHER_TOTAL + lv +
+      (player.combo >= 2 ? ' · 连击 x' + player.combo + ' +' + bonus + ' 分' : ''), 'danger');
     updateHUD(); updateQuest();
     if (killedPoachers >= POACHER_TOTAL && !winQueued){
       winQueued = true;
+      unlockAchievement('hunter');
       setTimeout(()=>{ if (!won) winGame(); }, 1200);
     }
   }
@@ -1725,41 +2100,59 @@ function hitPoacher(p, dmg){
 function fireDart(){
   if (!pointerActive || overlayVisible() || won || !started) return;
   const now = performance.now();
-  if (now - player.fireAt < 430) return;
+  if (now - player.fireAt < dartCooldown()) return;
+  if (player.ammo <= 0){
+    player.fireAt = now;
+    toast('麻醉镖打完了 · 去终端答题补弹', 'amber');
+    openTerminal('train');
+    return;
+  }
   player.fireAt = now;
+  player.ammo--;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   dir.normalize();
-  // 第三人称相机在人物身后：把镜头中心指向的远处点作为瞄准点，镖从胸口飞向它
+  // 准星正中的落点就是瞄准点：镖从枪口飞向它，画面和弹道永远一致
   const aimPoint = camera.position.clone().addScaledVector(dir, 60);
-  const origin = new THREE.Vector3(player.x, player.y - EYE + 1.34, player.z);
+  let origin;
+  if (VIEW.mode === 'first'){
+    // 第一人称：镖从画面右下角的枪口飞出，飞向准星正中的落点
+    const mv = viewMuzzle ? viewMuzzle.getWorldPosition(new THREE.Vector3()) : null;
+    origin = mv ? camera.localToWorld(mv) : camera.position.clone().addScaledVector(dir, 0.55);
+  } else if (playerGun){
+    origin = playerGun.localToWorld(new THREE.Vector3(0, 0.24, 0.62));
+  } else {
+    origin = new THREE.Vector3(player.x, player.y - EYE + 1.34, player.z);
+  }
   const shoot = aimPoint.sub(origin).normalize();
-  origin.addScaledVector(shoot, .55);
+  origin.addScaledVector(shoot, .12);
   // 玩家子弹与偷猎者同款亮黄曳光弹：1m 弹体 + 橙色外发光 + 白热核心
   const grp = new THREE.Group();
   const core = new THREE.Mesh(FOE_BULLET_GEO, FOE_BULLET_MAT);
   core.frustumCulled = false;
   grp.add(core);
   const glow = new THREE.Sprite(FOE_GLOW_MAT);
-  glow.scale.set(.9, .9, 1);
+  glow.scale.set(.46, .46, 1);      // 玩家自己的镖离镜头很近，光晕要小一点才不会糊住准星
   glow.position.z = -.1;
   grp.add(glow);
   const hot = new THREE.Sprite(new THREE.SpriteMaterial({ map:FOE_GLOW_TEX, color:0xFFFFFF,
     transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false }));
-  hot.scale.set(.34, .34, 1);
+  hot.scale.set(.17, .17, 1);
   grp.add(hot);
   grp.position.copy(origin);
   grp.lookAt(origin.x + shoot.x, origin.y + shoot.y, origin.z + shoot.z);
   scene.add(grp);
   darts.push({ mesh:grp, x:origin.x, y:origin.y, z:origin.z,
-               vx:shoot.x*46, vy:shoot.y*46, vz:shoot.z*46, life:1.8 });
+               vx:shoot.x*46, vy:shoot.y*46, vz:shoot.z*46, life:1.8, dmg:dartDamage() });
+  // 后坐 + 准星张开 + 轻微抖动
+  VIEW.recoil = Math.min(0.10, VIEW.recoil + 0.026);
+  VIEW.shake  = Math.min(1.2, VIEW.shake + 0.32);
+  VIEW.spread = Math.min(1, VIEW.spread + 0.55);
   Sound.shot();
-  if (muzzle){
-    if (playerGun){
-      muzzle.position.copy(playerGun.localToWorld(new THREE.Vector3(0, 0.24, 0.62)));
-    } else {
-      muzzle.position.copy(origin);
-    }
+  if (VIEW.mode === 'first'){
+    if (viewMuzzle){ viewMuzzle.visible = true; viewMuzzleT = .06; }
+  } else if (muzzle){
+    muzzle.position.copy(origin);
     muzzle.visible = true;
     muzzleT = .07;
   }
@@ -1851,7 +2244,7 @@ function updateDarts(dt){
       for (const p of poachers){
         if (!p.alive) continue;
         const dx = p.x-b.x, dy = (p.group.position.y + 1.2)-b.y, dz = p.z-b.z;
-        if (dx*dx + dy*dy + dz*dz < 1.9){ hitPoacher(p, DART_DAMAGE); hit = true; break; }
+        if (dx*dx + dy*dy + dz*dz < 1.9){ hitPoacher(p, b.dmg || DART_DAMAGE); hit = true; break; }
       }
       if (b.y < terrainHeight(b.x, b.z) + .04) { hit = true; break; }
     }
@@ -1867,6 +2260,10 @@ function updateDarts(dt){
     muzzleT -= dt;
     if (muzzleT <= 0 && muzzle) muzzle.visible = false;
   }
+  if (viewMuzzleT > 0){
+    viewMuzzleT -= dt;
+    if (viewMuzzleT <= 0 && viewMuzzle) viewMuzzle.visible = false;
+  }
 }
 
 /* ============================================================
@@ -1877,11 +2274,58 @@ const player = {
   yaw: 0, pitch: -0.05, walkT: 0,
   eggs: 0, amber: 0, book: 0, dist: 0, time: 0, score: 0,
   sprint: false,
-  hp: 100, hpMax: 100, lastHurt: 0, fireAt: 0
+  hp: 100, hpMax: 100, lastHurt: 0, fireAt: 0,
+  gunLv: 1,                      // 麻醉枪等级：每击倒一名偷猎者强化一级
+  ammo: 45,                      // 麻醉镖存量：打空了就去终端答题补弹
+  combo: 0,                      // 连续击倒数：挨打就清零
+  buffFire: 0,                   // 答题增益：射速提升到期时间（performance.now 基准）
+  buffSpeed: 0                   // 答题增益：移动加速到期时间
 };
+const GUN_MAX_LV = 3;
+function dartDamage(){ return DART_DAMAGE * (1 + (player.gunLv-1)*0.25); }
+/* 答题增益：答对的题会让手感变好，射速更快 / 跑得更快 */
+const BUFF_FIRE_MS = 9000, BUFF_SPEED_MS = 12000;
+function buffFireOn(){ return player.buffFire > performance.now(); }
+function buffSpeedOn(){ return player.buffSpeed > performance.now(); }
+function buffFireLeft(){ return Math.max(0, Math.ceil((player.buffFire - performance.now())/1000)); }
+function buffSpeedLeft(){ return Math.max(0, Math.ceil((player.buffSpeed - performance.now())/1000)); }
+function dartCooldown(){ 
+  const base = 430 - (player.gunLv-1)*45;
+  return buffFireOn() ? base*0.45 : base; 
+}
 // 第三人称：玩家化身（一只小恐龙）
 let avatar = null, avatarBinfo = null, avatarBones = null, avatarYaw = 0;
 let playerGun = null;
+const gunHandV = new THREE.Vector3();
+/* 相机贴太近时角色会糊住准星：按吊臂长度把化身整体淡出（第三人称常用的“角色溶解”） */
+const AVATAR_MATS = [];
+let avatarFade = 1;
+function collectAvatarMats(root){
+  AVATAR_MATS.length = 0;
+  const seen = new Set();
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list){
+      if (!m || seen.has(m)) continue;
+      seen.add(m);
+      AVATAR_MATS.push({ m, o: m.opacity == null ? 1 : m.opacity, dw: m.depthWrite !== false, tr: !!m.transparent });
+    }
+  });
+}
+function setAvatarFade(a){
+  a = Math.max(0, Math.min(1, a));
+  if (Math.abs(a - avatarFade) < 0.005) return;
+  avatarFade = a;
+  const solid = a > 0.995;
+  for (const it of AVATAR_MATS){
+    const m = it.m;
+    m.opacity = it.o * a;
+    const wantTr = solid ? it.tr : true;
+    if (m.transparent !== wantTr){ m.transparent = wantTr; m.needsUpdate = true; }
+    m.depthWrite = solid ? it.dw : false;
+  }
+}
 /* 主角手里的麻醉步枪：复用 polyfork「原始未来军械库」的 rifle-df1815
    模型正面朝 +Z，原点在脚底中心，挂到化身右侧腰间，随化身一起转向 */
 function attachPlayerRifle(host){
@@ -1949,6 +2393,7 @@ async function loadAvatar(){
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     scene.add(g);
     avatar = g;
+    collectAvatarMats(g);
     avatarBones = {};
     const boneNames = { lLeg:'LeftUpLeg', rLeg:'RightUpLeg', lArm:'LeftArm', rArm:'RightArm', lFore:'LeftForeArm', rFore:'RightForeArm', rHand:'RightHand' };
     for (const [k, n] of Object.entries(boneNames)){
@@ -1971,6 +2416,7 @@ async function loadAvatar(){
     const g = buildHuman();
     scene.add(g);
     avatar = g;
+    collectAvatarMats(g);
     avatarYaw = Math.PI;
     attachPlayerRifle(g);
     window.__av = g; window.__cam = camera; window.__player = player;
@@ -1979,19 +2425,127 @@ async function loadAvatar(){
 }
 const keys = {};
 let pointerActive = false;
+let camBoom = 2.50;          // 第三人称吊臂当前长度（弹簧臂，收得快伸得慢）
+
+/* ---- 相机与视角 ---- */
+const viewModeEl = document.getElementById('viewMode');
+function toggleView(){
+  VIEW.mode = VIEW.mode === 'third' ? 'first' : 'third';
+  if (viewModeEl) viewModeEl.textContent = VIEW.mode === 'third' ? '第三人称' : '第一人称';
+  if (viewRoot) viewRoot.visible = (VIEW.mode === 'first');
+  if (avatar) avatar.visible = (VIEW.mode === 'third');
+  if (VIEW.mode === 'third') VIEW.aim = false;
+  toast(VIEW.mode === 'first' ? '第一人称 · 持枪瞄准' : '第三人称 · 越肩视角');
+}
+function updateCamera(dt){
+  // 瞄准时收窄视野
+  const want = (VIEW.mode==='first') ? (VIEW.aim ? 48 : 62) : (VIEW.aim ? 58 : 74);
+  VIEW.fovCur += (want - VIEW.fovCur) * Math.min(1, dt*11);
+  if (Math.abs(camera.fov - VIEW.fovCur) > 0.02){
+    camera.fov = VIEW.fovCur;
+    camera.updateProjectionMatrix();
+  }
+  // 后坐与抖动衰减
+  VIEW.recoil += (0 - VIEW.recoil) * Math.min(1, dt*9);
+  VIEW.shake  += (0 - VIEW.shake)  * Math.min(1, dt*7);
+  VIEW.spread += (0 - VIEW.spread) * Math.min(1, dt*6);
+
+  const yaw = player.yaw, pitch = player.pitch;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // 水平前方
+  const rx =  Math.cos(yaw), rz = -Math.sin(yaw);   // 水平右方
+  const feetY = player.y - EYE;
+  const moving = !!(keys['KeyW']||keys['KeyA']||keys['KeyS']||keys['KeyD']);
+  const bob = moving ? Math.sin(player.walkT*2.4)*0.035 : 0;
+
+  if (VIEW.mode === 'first'){
+    camera.position.set(player.x, player.y + bob*0.5, player.z);
+    setAvatarFade(1);
+  } else {
+    // 越肩机位：镜头贴着角色右后肩，视线只由 yaw/pitch 决定，角色落在画面左下角。
+    // 水平吊臂长度固定，人物大小稳定；抬头时镜头保持原位、角色自然沉到画面下沿，
+    // 低头时镜头抬高、露出身前地面；坡面／山体挡住就自动收近，收得太近就把角色淡出让位。
+    const dist   = VIEW.aim ? 2.20 : 2.50;
+    const shoulder = VIEW.aim ? 1.32 : 1.12;
+    const rise   = VIEW.aim ? 0.20 : 0.26;
+    const pivotY = feetY + 1.42 + bob;
+    const backX = Math.sin(yaw), backZ = Math.cos(yaw);      // 水平后方
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);   // 水平右方
+    // 抬头：镜头基本不动（角色沉到画面下沿）；低头：镜头抬高，看得见脚前地面
+    const drop = pitch < 0 ? -pitch : 0;
+    let cy = pivotY + rise + drop*dist*0.58;
+    if (cy > pivotY + 1.30) cy = pivotY + 1.30;
+    // 弹簧吊臂：先探地形，撞到坡面／山体就收近（收回快、伸回慢，避免镜头钻进山体）
+    let want = dist;
+    for (let i = 1; i <= 6; i++){
+      const t = i/6;
+      const sx = player.x + backX*dist*t + rightX*shoulder;
+      const sz = player.z + backZ*dist*t + rightZ*shoulder;
+      if (terrainHeight(sx, sz) > cy - 0.50){ want = dist*Math.max(0.48, t - 1/6); break; }
+    }
+    camBoom += (want - camBoom) * Math.min(1, dt*(want < camBoom ? 18 : 4));
+    const boom = camBoom;
+    // 收得越近，角色越往画面左边让位
+    const squeeze = Math.max(0, Math.min(1, (dist - boom)/(dist - 1.15)));
+    const sh = shoulder + squeeze*0.55;
+    const cx = player.x + backX*boom + rightX*sh;
+    const cz = player.z + backZ*boom + rightZ*sh;
+    const gh = terrainHeight(cx, cz);
+    // 镜头不要沉进地里，但也不至于被陡坡顶到天上去
+    if (cy < gh + 0.55) cy = Math.min(gh + 0.55, pivotY + 1.30);
+    // 吊臂收得太近时角色会糊住准星，按比例把化身淡出
+    setAvatarFade(1 - Math.max(0, Math.min(1, (squeeze - 0.35)/0.45)));
+    const jk = VIEW.shake;
+    camera.position.set(
+      cx + (Math.random()-.5)*jk*0.10,
+      cy + (Math.random()-.5)*jk*0.10,
+      cz + (Math.random()-.5)*jk*0.10
+    );
+  }
+  camera.rotation.set(pitch + VIEW.recoil, yaw, 0);
+
+  // 准星：静止收拢，开火 / 移动时张开
+  if (crosshairEl){
+    const gap = (VIEW.aim ? 3 : 5) + VIEW.spread*7 + (moving ? 2 : 0);
+    crosshairEl.style.setProperty('--gap', gap.toFixed(1)+'px');
+    crosshairEl.classList.toggle('aim', VIEW.aim);
+  }
+  // 第一人称武器：呼吸摆动 + 后坐
+  if (viewRoot){
+    viewRoot.visible = (VIEW.mode === 'first');
+    viewCamera.fov = VIEW.aim ? 50 : 58;
+    viewCamera.updateProjectionMatrix();
+    const kick = VIEW.recoil*1.5;
+    viewRoot.position.set(0, -Math.sin(player.walkT*2.4)*0.012 + kick*0.35, kick*0.55);
+    viewRoot.rotation.set(kick*0.9, Math.sin(player.walkT*1.2)*0.012, 0);
+    // 举枪 / 腰射之间平滑过渡
+    if (viewPose){
+      const A = FP_POSE.hip, B = VIEW.aim ? FP_POSE.ads : FP_POSE.hip;
+      const k = Math.min(1, dt*12);
+      for (let i = 0; i < 3; i++){
+        viewPose.position.setComponent(i, viewPose.position.getComponent(i) + (B.p[i] - viewPose.position.getComponent(i))*k);
+        viewPose.rotation[ ['x','y','z'][i] ] += (B.r[i] - viewPose.rotation[ ['x','y','z'][i] ])*k;
+      }
+    }
+  }
+}
 
 canvas.addEventListener('click', () => {
   if (!pointerActive && !overlayVisible()) canvas.requestPointerLock();
 });
 canvas.addEventListener('mousedown', e => {
-  if (e.button === 0 && pointerActive){ fireDart(); }
+  if (!pointerActive) return;
+  if (e.button === 0) fireDart();
+  if (e.button === 2) VIEW.aim = true;
 });
+document.addEventListener('mouseup', e => { if (e.button === 2) VIEW.aim = false; });
 document.addEventListener('contextmenu', e => { if (pointerActive) e.preventDefault(); });
 document.addEventListener('pointerlockchange', () => {
   pointerActive = document.pointerLockElement === canvas;
+  if (!pointerActive) VIEW.aim = false;
   const ch = document.getElementById('crosshair');
   if (ch) ch.style.display = pointerActive && started && !won ? 'block' : 'none';
   if (!pointerActive && started && !won && caughtScreen.hidden && winScreen.hidden && pauseScreen.hidden && scannerScreen.hidden){
+    if (terminalOpen) return;   // 终端开着时不算「掉线」，别弹出暂停菜单
     pauseScreen.hidden = false;
   }
 });
@@ -2005,7 +2559,12 @@ document.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyE') showBook();
   if (e.code === 'KeyM'){ e.preventDefault(); toggleScanner(); }
+  if (e.code === 'KeyV' && started && !won){ toggleView(); }
+  if (e.code === 'KeyQ' && started && !won){ togglePanel('tabQuest', 'questCard'); }
+  if (e.code === 'KeyH' && started && !won){ togglePanel('tabHelp', 'helpCard'); }
+  if (e.code === 'KeyF' && started && !won){ e.preventDefault(); toggleTerminal(); }
   if (e.code === 'Escape' && scannerOpen) closeScanner();
+  if (e.code === 'Escape' && terminalOpen) closeTerminal();
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -2020,22 +2579,340 @@ function showBook(){
   const card = document.createElement('div');
   card.style.cssText = 'width:min(720px,94%);max-height:82%;overflow:auto;background:var(--panel,#161311);border:1px solid rgba(126,156,72,.4);border-radius:16px;padding:22px 26px;';
   let html = '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:20px">物种图鉴</h2><button id="bookClose" style="background:var(--panel2);border:none;color:var(--cream);border-radius:8px;padding:4px 10px;cursor:pointer">关闭 (E)</button></div>';
-  html += '<p style="color:var(--muted);font-size:12.5px;margin:6px 0 14px">靠近任意史前生物即可自动记录。发现 ' + player.book + ' / 12 种</p>';
+  const doneCount = Object.keys(researched).length;
+  html += '<p style="color:var(--muted);font-size:12.5px;margin:6px 0 14px">靠近任意史前生物即可自动记录。发现 ' + player.book + ' / 12 种 · 已研究 ' + doneCount + ' / 12</p>';
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">';
   for (const sp of SPECIES){
     const got = discovered[sp.key];
+    const done = !!researched[sp.key];
     html += '<div style="background:' + (got ? 'rgba(126,156,72,.14)' : 'rgba(255,255,255,.03)') + ';border:1px solid ' + (got ? 'rgba(126,156,72,.5)' : 'rgba(233,223,201,.1)') + ';border-radius:10px;padding:10px 12px">';
-    html += '<div style="font-weight:800;color:' + (got ? 'var(--cream)' : '#7a7d80') + '">' + (got ? '【已发现】 ' : '【未发现】 ') + sp.cn + ' <span style="font-weight:400;font-size:11px;color:var(--muted)">' + sp.en + '</span></div>';
+    html += '<div style="font-weight:800;color:' + (got ? 'var(--cream)' : '#7a7d80') + '">' + (got ? '【已发现】 ' : '【未发现】 ') + sp.cn + ' <span style="font-weight:400;font-size:11px;color:var(--muted)">' + sp.en + '</span>' + (done ? ' <span style="font-weight:600;font-size:10px;color:#9FF0BB">✓ 已研究</span>' : (got ? ' <span style="font-weight:600;font-size:10px;color:#F0C648">待研究</span>' : '')) + '</div>';
     html += '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">' + (got ? sp.fact : '尚未发现 —— 在' + (sp.key==='plesio'||sp.key==='coela' ? '湖泊中' : '山谷里') + '寻找它的踪迹') + '</div>';
     html += '</div>';
   }
   html += '</div>';
+  html += '<div style="display:flex;gap:10px;align-items:center;margin-top:16px"><button id="bookTerminal" style="background:rgba(126,220,150,.16);border:1px solid rgba(126,220,150,.45);color:#CFF6DF;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12.5px">打开研究终端 (F)</button><span style="color:var(--muted);font-size:11.5px">答对 Python 题可研究物种、补麻醉镖</span></div>';
   card.innerHTML = html;
   bookScreen.appendChild(card);
   const wrap = document.getElementById('gameWrap');
   wrap.appendChild(bookScreen);
   card.querySelector('#bookClose').onclick = () => { bookScreen.remove(); bookScreen = null; };
+  card.querySelector('#bookTerminal').onclick = () => { bookScreen.remove(); bookScreen = null; openTerminal('dex'); };
 }
+
+/* ============================================================
+   研究终端：爷爷留下的野外终端
+   —— 速查表（知识点）/ 图鉴研究（每种恐龙的专属题）/ 练习场（补麻醉镖）
+============================================================ */
+const terminalScreen = document.getElementById('terminalScreen');
+const termSide      = document.getElementById('termSide');
+const termDetail    = document.getElementById('termDetail');
+const termStatus    = document.getElementById('termStatus');
+const chipTerm      = document.getElementById('chipTerm');
+const termPrompt    = document.getElementById('termPrompt');
+
+const AMMO_MAX = 90;
+let terminalOpen = false;
+let termTab = 'cheat';
+let termPick = null;
+let termDex = null;
+let dexQuiz = null;
+let trainQuiz = null;
+const usedQuestions = new Set();
+const researched = {};
+
+/* 成就：给玩家一份「可以追的目标」，顺手加一点分 */
+const ACHIEVEMENTS = [
+  { id:'first',  name:'初出茅庐', desc:'击倒第 1 名偷猎者', reward:10 },
+  { id:'hunter', name:'驱虎吞狼', desc:'把 6 名偷猎者全部赶走', reward:40 },
+  { id:'combo',  name:'三连击退', desc:'连续击倒 3 名偷猎者', reward:25 },
+  { id:'clean',  name:'毫发无损', desc:'通关时体力还剩 60 以上', reward:30 },
+  { id:'eggs',   name:'寻蛋达人', desc:'找齐 12 枚被偷走的恐龙蛋', reward:30 },
+  { id:'notes',  name:'档案专家', desc:'找齐爷爷的 6 页追捕笔记', reward:25 },
+  { id:'dex',    name:'博物学家', desc:'把 12 种史前生物都记进图鉴', reward:35 },
+  { id:'lab',    name:'研究员',   desc:'完成 6 种恐龙的 Python 研究', reward:35 },
+  { id:'swift',  name:'速通山谷', desc:'3 分钟内赶走偷猎队', reward:35 }
+];
+const unlocked = {};
+
+function unlockAchievement(id){
+  if (unlocked[id]) return;
+  const item = ACHIEVEMENTS.find(a => a.id === id);
+  if (!item) return;
+  unlocked[id] = true;
+  player.score += item.reward;
+  Sound.chime();
+  toast('成就解锁 · ' + item.name + ' +' + item.reward + ' 分', 'egg');
+  updateHUD();
+}
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c])); }
+
+function openTerminal(tab){
+  if (!terminalScreen) return;
+  if (tab) termTab = tab;
+  terminalOpen = true;
+  terminalScreen.hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  renderTerminal();
+}
+
+function closeTerminal(){
+  terminalOpen = false;
+  if (terminalScreen) terminalScreen.hidden = true;
+  if (started && !won && caughtScreen.hidden && pauseScreen.hidden && storyPanel.hidden && !scannerOpen){
+    const req = canvas.requestPointerLock();
+    if (req && req.catch) req.catch(()=>{});
+  }
+}
+
+function toggleTerminal(tab){
+  if (terminalOpen) closeTerminal(); else openTerminal(tab);
+}
+
+function renderTerminal(){
+  if (!terminalScreen) return;
+  const tabs = terminalScreen.querySelectorAll('.term-tab');
+  const gotCount = Object.keys(unlocked).length;
+  for (const btn of tabs){
+    btn.classList.toggle('on', btn.dataset.termTab === termTab);
+    if (btn.dataset.termTab === 'achieve'){
+      btn.textContent = '成就 ' + gotCount + '/' + ACHIEVEMENTS.length;
+    }
+  }
+  if (termTab === 'cheat') renderCheat();
+  else if (termTab === 'dex') renderDex();
+  else if (termTab === 'achieve') renderAchievements();
+  else renderTrain();
+}
+
+/* ---------- 速查表 ---------- */
+function renderCheat(){
+  termSide.innerHTML = '<h4>知识点 · ' + PY_CARDS.length + ' 条</h4>';
+  for (const card of PY_CARDS){
+    const b = document.createElement('button');
+    b.className = 'term-item' + (card.id === termPick ? ' on' : '');
+    b.innerHTML = '<span class="dotm"></span>' + esc(card.topic);
+    b.onclick = () => { termPick = card.id; renderTerminal(); };
+    termSide.appendChild(b);
+  }
+  // 找到的笔记页也会进速查表
+  const notes = NOTEBOOK_PY.slice(0, Math.min(player.amber, NOTEBOOK_PY.length));
+  if (notes.length){
+    const head = document.createElement('h4');
+    head.textContent = '爷爷的笔记 · ' + notes.length + ' / ' + NOTEBOOK_PY.length;
+    head.style.marginTop = '14px';
+    termSide.appendChild(head);
+    for (const note of notes){
+      const b = document.createElement('button');
+      b.className = 'term-item' + (termPick === note.title ? ' on' : '');
+      b.innerHTML = '<span class="dotm done"></span>' + esc(note.title);
+      b.onclick = () => { termPick = note.title; renderTerminal(); };
+      termSide.appendChild(b);
+    }
+  }
+  const note = NOTEBOOK_PY.find(n => n.title === termPick);
+  if (note){
+    termDetail.innerHTML =
+      '<h3>' + esc(note.title) + '</h3>' +
+      '<div class="sub">爷爷的笔记 · 捡到的原件</div>' +
+      '<pre class="code-block">' + esc(note.code) + '</pre>' +
+      '<div class="term-note">' + esc(note.note) + '</div>';
+    return;
+  }
+  const card = cardById(termPick || PY_CARDS[0].id);
+  termPick = card.id;
+  const order = PY_CARDS.indexOf(card) + 1;
+  termDetail.innerHTML =
+    '<h3>' + esc(card.topic) + '</h3>' +
+    '<div class="sub">速查表 · 笔记本第 ' + order + ' 条</div>' +
+    '<pre class="code-block">' + esc(card.code) + '</pre>' +
+    '<div class="term-note">' + esc(card.note) + '</div>' +
+    '<button class="term-btn" id="termToTrain">做一道练习 →</button>';
+  const go = termDetail.querySelector('#termToTrain');
+  if (go) go.onclick = () => { termTab = 'train'; trainQuiz = null; renderTerminal(); };
+}
+
+/* ---------- 图鉴研究 ---------- */
+function renderDex(){
+  termSide.innerHTML = '<h4>图鉴 · ' + SPECIES.length + ' 种</h4>';
+  for (const sp of SPECIES){
+    const got = !!discovered[sp.key];
+    const done = !!researched[sp.key];
+    const b = document.createElement('button');
+    b.className = 'term-item' + (sp.key === termDex ? ' on' : '') + (done ? ' done' : '');
+    b.innerHTML = '<span class="dotm"></span>' + esc(sp.cn) +
+      (done ? '<span class="tagm">已研究</span>' : (got ? '<span class="tagm">待研究</span>' : ''));
+    b.onclick = () => { termDex = sp.key; dexQuiz = null; renderTerminal(); };
+    termSide.appendChild(b);
+  }
+  const sp = SPECIES.find(s => s.key === termDex) || SPECIES[0];
+  termDex = sp.key;
+  const link = SPECIES_PY[sp.key];
+  const got = !!discovered[sp.key];
+  const done = !!researched[sp.key];
+
+  let html = '<h3>' + esc(sp.cn) + ' <span style="font-size:12px;color:#6E9C81;font-weight:400">' + esc(sp.en) + '</span></h3>';
+  html += '<div class="sub">' + (got ? '已在图鉴中记录' : '尚未在图鉴中记录') + '</div>';
+  html += '<div class="term-note">' + esc(sp.fact) + '</div>';
+  if (done){
+    const card = cardById(link.card);
+    html += '<div style="font-size:11.5px;color:#7EE29C;margin:0 0 10px">✓ 研究完成 · 麻醉镖 +10 · 分数 +15</div>';
+    html += '<pre class="code-block">' + esc(card.code) + '</pre>';
+    html += '<div class="term-note">' + esc(card.note) + '</div>';
+  } else if (!got){
+    html += '<div class="term-empty">还没在山谷里见过它。<br>回到岛上靠近它，图鉴会自动记录，<br>然后就能在这里做一次「研究」。</div>';
+  } else {
+    if (!dexQuiz || dexQuiz.species !== sp.key){
+      dexQuiz = { mode:'dex', species: sp.key, question: link.question, answered:false, picked:-1 };
+    }
+    html += '<div class="q-title">研究它需要答对一道题：</div>';
+    html += renderQuizHTML(dexQuiz);
+  }
+  termDetail.innerHTML = html;
+  mountQuiz();
+}
+
+/* ---------- 练习场（顺带当弹药补给站） ---------- */
+function renderTrain(){
+  const side = '<h4>练习场</h4>' +
+    '<div class="term-empty" style="padding:10px 8px;text-align:left;line-height:2">' +
+    '答对一题 → 麻醉镖 <b style="color:#F0C648">+30</b><br>' +
+    '答错也有 <b style="color:#F0C648">+8</b>，不会卡住<br>' +
+    '每次进来的题目都不一样</div>';
+  termSide.innerHTML = side;
+  if (!trainQuiz){
+    const seed = (Date.now() >>> 0) ^ (usedQuestions.size * 2654435761);
+    const question = pickQuestion(PY_QUESTIONS, seed, usedQuestions);
+    trainQuiz = { mode:'train', species:null, question, answered:false, picked:-1 };
+  }
+  termDetail.innerHTML =
+    '<h3>练习场</h3>' +
+    '<div class="sub">Python 判断题 · 3 选 1 · 答对补麻醉镖</div>' +
+    renderQuizHTML(trainQuiz);
+  mountQuiz();
+}
+
+/* ---------- 成就 ---------- */
+function renderAchievements(){
+  const got = Object.keys(unlocked).length;
+  termSide.innerHTML =
+    '<h4>成就 · ' + got + ' / ' + ACHIEVEMENTS.length + '</h4>' +
+    '<div class="term-empty" style="padding:10px 8px;text-align:left;line-height:2">' +
+    '每解锁一个成就都会加分。<br>有些成就只有认真玩才能拿到。</div>';
+  termDetail.innerHTML =
+    '<h3>成就</h3>' +
+    '<div class="sub">已解锁 ' + got + ' / ' + ACHIEVEMENTS.length + ' · 合计奖励 ' +
+    ACHIEVEMENTS.filter(a => unlocked[a.id]).reduce((sum, a) => sum + a.reward, 0) + ' 分</div>' +
+    '<div class="ach-list">' +
+    ACHIEVEMENTS.map(a => {
+      const done = !!unlocked[a.id];
+      return '<div class="ach' + (done ? ' done' : '') + '">' +
+        '<span class="ach-mark">' + (done ? '✓' : '○') + '</span>' +
+        '<span class="ach-tx"><b>' + esc(a.name) + '</b><em>' + esc(a.desc) + '</em></span>' +
+        '<span class="ach-reward">+' + a.reward + '</span></div>';
+    }).join('') +
+    '</div>';
+}
+
+function renderQuizHTML(q){
+  let html = '<pre class="code-block">' + esc(q.question.code) + '</pre>';
+  html += '<div class="q-opts">';
+  q.question.choices.forEach((choice, index) => {
+    let cls = '';
+    if (q.answered){
+      if (index === q.question.answer) cls = ' ok';
+      else if (index === q.picked) cls = ' no';
+    }
+    html += '<button class="q-opt' + cls + '"' + (q.answered ? ' disabled' : '') + '>' +
+      '<span class="qk">' + 'ABC'[index] + '</span><span>' + esc(choice) + '</span></button>';
+  });
+  html += '</div>';
+  if (q.answered){
+    const right = q.picked === q.question.answer;
+    html += '<div class="q-explain' + (right ? '' : ' bad') + '">' +
+      (right ? '✓ 答对了 · ' : '✗ 再看看 · ') + esc(q.question.explain) + '</div>';
+    html += '<button class="term-btn" id="termRetry" style="margin-top:12px">再试一次</button>';
+    if (q.mode === 'train'){
+      html += '<button class="term-btn ghost" id="termNextQ" style="margin-top:12px;margin-left:8px">换一题 →</button>';
+    }
+  }
+  return html;
+}
+
+function mountQuiz(){
+  if (!terminalScreen) return;
+  const q = (termTab === 'dex') ? dexQuiz : trainQuiz;
+  if (!q) return;
+  const opts = termDetail.querySelectorAll('.q-opt');
+  for (let i = 0; i < opts.length; i++) opts[i].onclick = () => answerQuiz(i);
+  const retry = termDetail.querySelector('#termRetry');
+  if (retry) retry.onclick = () => {
+    if (termTab === 'dex'){ dexQuiz.answered = false; dexQuiz.picked = -1; }
+    else { trainQuiz.answered = false; trainQuiz.picked = -1; }
+    renderTerminal();
+  };
+  const next = termDetail.querySelector('#termNextQ');
+  if (next) next.onclick = () => { trainQuiz = null; renderTerminal(); };
+}
+
+function answerQuiz(index){
+  const q = (termTab === 'dex') ? dexQuiz : trainQuiz;
+  if (!q || q.answered) return;
+  q.picked = index;
+  q.answered = true;
+  usedQuestions.add(q.question.id);
+  const right = index === q.question.answer;
+  if (right){
+    Sound.chime();
+    if (q.mode === 'dex'){
+      researched[q.species] = true;
+      player.score += 15;
+      addAmmo(10);
+      // 研究成功 = 恐龙直觉：短时间内跑得更快
+      player.buffSpeed = performance.now() + BUFF_SPEED_MS;
+      if (Object.keys(researched).length >= 6) unlockAchievement('lab');
+      const sp = SPECIES.find(s => s.key === q.species);
+      toast('研究完成 · ' + (sp ? sp.cn : '新物种') + ' +15 分 · 麻醉镖 +10 · 移速提升 12s', 'egg');
+    } else {
+      player.score += 10;
+      addAmmo(30);
+      // 答对练习题 = 手感爆发：短时间内射速翻倍
+      player.buffFire = performance.now() + BUFF_FIRE_MS;
+      toast('答对了！麻醉镖 +30 · 射速提升 9s', 'egg');
+    }
+  } else {
+    if (q.mode === 'train'){
+      addAmmo(8);
+      toast('差一点 · 麻醉镖 +8，再试一次也行', 'amber');
+    } else {
+      toast('答案不对，再试一次', 'amber');
+    }
+  }
+  updateHUD();
+  renderTerminal();
+}
+
+function addAmmo(n){
+  player.ammo = Math.max(0, Math.min(AMMO_MAX, (player.ammo || 0) + n));
+}
+
+/* 终端的按钮接线 */
+(function wireTerminal(){
+  if (!terminalScreen) return;
+  const tabs = terminalScreen.querySelectorAll('.term-tab');
+  for (const btn of tabs){
+    btn.onclick = () => {
+      termTab = btn.dataset.termTab;
+      if (termTab === 'dex') dexQuiz = null;
+      if (termTab === 'train') trainQuiz = null;
+      renderTerminal();
+    };
+  }
+  const closeBtn = document.getElementById('termClose');
+  if (closeBtn) closeBtn.onclick = () => closeTerminal();
+  if (chipTerm) chipTerm.onclick = () => toggleTerminal();
+})();
 
 /* ============================================================
    M 观察器：黑爪通缉档案（网页式弹层，打开时暂停模拟）
@@ -2268,7 +3145,16 @@ const hudBook = document.getElementById('hudBook');
 const hudHp = document.getElementById('hudHp');
 const hudHpBar = document.getElementById('hudHpBar');
 const hudFoes = document.getElementById('hudFoes');
+const hudGunLv = document.getElementById('hudGunLv');
+const chipRex = document.getElementById('chipRex');
 const crosshairEl = document.getElementById('crosshair');
+const hitmarkEl = document.getElementById('hitmark');
+function showHitMark(){
+  if (!hitmarkEl) return;
+  hitmarkEl.classList.remove('show');
+  void hitmarkEl.offsetWidth;   // 强制重排，让命中标记可以连续触发
+  hitmarkEl.classList.add('show');
+}
 /* 任务栏元素 */
 const qEl = {
   card: document.getElementById('questCard'),
@@ -2323,6 +3209,10 @@ function updateQuest(){
 const hudRex = document.getElementById('hudRex');
 const hudTime = document.getElementById('hudTime');
 const hudDist = document.getElementById('hudDist');
+const hudAmmo = document.getElementById('hudAmmo');
+const hudScore = document.getElementById('hudScore');
+const hudCombo = document.getElementById('hudCombo');
+const hudBuff = document.getElementById('hudBuff');
 const dangerEl = document.getElementById('danger');
 const toastEl = document.getElementById('toast');
 const startScreen = document.getElementById('startScreen');
@@ -2333,12 +3223,10 @@ const storyPanel = document.getElementById('storyPanel');
 const storyTitle = document.getElementById('storyTitle');
 const storyBody = document.getElementById('storyBody');
 const loading = document.getElementById('loading');
-const compassCv = document.getElementById('compass');
-const compassCtx = compassCv.getContext('2d');
 const miniCv = document.getElementById('minimap');
 const miniCtx = miniCv.getContext('2d');
 let started = false, won = false;
-function overlayVisible(){ return !startScreen.hidden && startScreen.style.display !== 'none' || !pauseScreen.hidden || !caughtScreen.hidden || !winScreen.hidden || !storyPanel.hidden || !scannerScreen.hidden; }
+function overlayVisible(){ return !startScreen.hidden && startScreen.style.display !== 'none' || !pauseScreen.hidden || !caughtScreen.hidden || !winScreen.hidden || !storyPanel.hidden || !scannerScreen.hidden || !terminalScreen.hidden; }
 
 function toast(msg, cls=''){
   const t = document.createElement('div');
@@ -2352,78 +3240,80 @@ function fmtTime(s){
   return String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0');
 }
 function updateHUD(){
-  hudEggs.textContent = player.eggs + ' / 12';
-  hudAmber.textContent = player.amber + ' / 6';
-  hudBook.textContent = Math.min(player.book, 3) + ' / 3';
+  hudEggs.textContent = player.eggs + '/12';
+  hudAmber.textContent = player.amber + '/6';
+  hudBook.textContent = Math.min(player.book, 3) + '/3';
   hudHp.textContent = Math.max(0, Math.round(player.hp));
   hudHpBar.style.width = Math.max(0, player.hp/player.hpMax*100) + '%';
   hudHpBar.classList.toggle('low', player.hp < 35);
-  hudFoes.textContent = (POACHER_TOTAL - killedPoachers) + ' / ' + POACHER_TOTAL;
+  hudFoes.textContent = (POACHER_TOTAL - killedPoachers);
+  hudGunLv.textContent = player.gunLv;
+  hudAmmo.textContent = player.ammo;
+  hudAmmo.parentElement.classList.toggle('empty', player.ammo <= 8);
+  hudScore.textContent = player.score;
+  const comboChip = document.getElementById('chipCombo');
+  if (player.combo >= 2){
+    comboChip.hidden = false;
+    hudCombo.textContent = player.combo;
+  } else {
+    comboChip.hidden = true;
+  }
+  // 答题增益：只在生效时冒出来，平时不占画面
+  const buffChip = document.getElementById('chipBuff');
+  const buffLeft = buffFireOn() ? buffFireLeft() : (buffSpeedOn() ? buffSpeedLeft() : 0);
+  if (buffLeft > 0){
+    buffChip.hidden = false;
+    hudBuff.textContent = buffLeft;
+  } else {
+    buffChip.hidden = true;
+  }
+  if (crosshairEl) crosshairEl.classList.toggle('buff', buffLeft > 0);
   updateQuest();
   hudTime.textContent = fmtTime(player.time);
   hudDist.textContent = '已探索 ' + Math.floor(player.dist) + ' m';
-  // 霸王龙距离
+  // 霸王龙：靠近时才提示，平时不占画面
   const rex = dinoList.find(d=>d.key==='trex');
   if (rex){
     const dd = dist2(player.x, player.z, rex.x, rex.z);
-    hudRex.textContent = dd > 999 ? '安全' : Math.round(dd) + ' m';
+    if (dd < 260){ chipRex.hidden = false; hudRex.textContent = Math.round(dd) + ' m'; }
+    else chipRex.hidden = true;
   }
-}
-function drawCompass(){
-  const c = compassCtx, S = 128;
-  c.clearRect(0,0,S,S);
-  const cx = S/2, cy = S/2, R = 42;
-  c.beginPath(); c.arc(cx,cy,R,0,Math.PI*2); c.strokeStyle = 'rgba(233,223,201,.25)'; c.lineWidth=2; c.stroke();
-  // 世界坐标系：north = -z；玩家朝向角 h = atan2(fwd.x, fwd.z)
-  const fwd = { x: -Math.sin(player.yaw), z: -Math.cos(player.yaw) };
-  const h = Math.atan2(fwd.x, fwd.z);
-  const dirs = [['N',Math.PI],['E',Math.PI/2],['S',0],['W',-Math.PI/2]];
-  for (const [label, a] of dirs){
-    let da = h - a;
-    while (da > Math.PI) da -= Math.PI*2;
-    while (da < -Math.PI) da += Math.PI*2;
-    const x = cx + Math.sin(da)*R, y = cy - Math.cos(da)*R;
-    c.fillStyle = Math.abs(da) < 0.5 ? '#E9DFC9' : 'rgba(233,223,201,.45)';
-    c.font = '700 13px Segoe UI, sans-serif'; c.textAlign='center'; c.textBaseline='middle';
-    c.fillText(label, x, y);
-  }
-  // 固定指针（指向玩家正前方）
-  c.beginPath(); c.moveTo(cx, cy-R+8); c.lineTo(cx-6, cy-R-4); c.lineTo(cx+6, cy-R-4); c.closePath();
-  c.fillStyle = '#E05A3F'; c.fill();
-  c.beginPath(); c.arc(cx,cy,4,0,Math.PI*2); c.fillStyle='rgba(233,223,201,.8)'; c.fill();
 }
 /* 小地图 */
 const miniScale = 190 / WORLD;
 let miniMask = null;
+let miniBase = null;
 function buildMiniMask(){
+  const n = 60, S = 190;
   miniMask = [];
-  const n = 60;
+  const hs = [];
   for (let i=0;i<n;i++) for (let j=0;j<n;j++){
     const x = (i/(n-1)-0.5)*WORLD, z = (j/(n-1)-0.5)*WORLD;
-    miniMask.push(terrainHeight(x,z) > 0.4);
+    const h = terrainHeight(x,z);
+    hs.push(h);
+    miniMask.push(h > 0.4);
   }
-}
-function drawMinimap(){
-  const c = miniCtx, S = 190, n = 60;
-  c.clearRect(0,0,S,S);
-  // 海洋底色
-  c.fillStyle = 'rgba(62,127,168,.85)'; c.fillRect(0,0,S,S);
-  // 岛屿
-  c.fillStyle = 'rgba(80,116,66,.9)';
+  // 静态底图（海 / 岛 / 湖）预烘焙一次，之后每帧只画动态点位
+  const base = document.createElement('canvas');
+  base.width = base.height = S;
+  const b = base.getContext('2d');
+  b.fillStyle = 'rgba(62,127,168,.85)'; b.fillRect(0,0,S,S);
+  b.fillStyle = 'rgba(80,116,66,.9)';
   for (let i=0;i<n;i++) for (let j=0;j<n;j++){
-    if (miniMask[i + j*n]){
-      const x = i/(n-1)*S, y = j/(n-1)*S;
-      c.fillRect(x-1.7, y-1.7, 3.4, 3.4);
+    if (hs[i + j*n] > 0.4) b.fillRect(i/(n-1)*S-1.7, j/(n-1)*S-1.7, 3.4, 3.4);
+  }
+  b.fillStyle = 'rgba(62,127,168,.95)';
+  for (let i=0;i<n;i++) for (let j=0;j<n;j++){
+    if (hs[i + j*n] < 0 && Math.hypot((i/(n-1)-0.5)*WORLD+52, (j/(n-1)-0.5)*WORLD-2) < 55){
+      b.fillRect(i/(n-1)*S-1.7, j/(n-1)*S-1.7, 3.4, 3.4);
     }
   }
-  // 湖泊（水域）—— 画湖轮廓点
-  c.fillStyle = 'rgba(62,127,168,.95)';
-  const lakePts = [];
-  for (let i=0;i<n;i++) for (let j=0;j<n;j++){
-    const x = (i/(n-1)-0.5)*WORLD, z = (j/(n-1)-0.5)*WORLD;
-    if (terrainHeight(x,z) < 0 && Math.hypot(x+52, z-2) < 55) lakePts.push([i/(n-1)*S, j/(n-1)*S]);
-  }
-  for (const [px,py] of lakePts) c.fillRect(px-1.7, py-1.7, 3.4, 3.4);
+  miniBase = base;
+}
+function drawMinimap(){
+  const c = miniCtx, S = 190;
+  c.clearRect(0,0,S,S);
+  if (miniBase) c.drawImage(miniBase, 0, 0);
   // 恐龙蛋
   c.fillStyle = '#F0C648';
   for (const cl of collectibles) if (cl.type==='egg' && !cl.taken){
@@ -2464,7 +3354,39 @@ function drawMinimap(){
 /* ============================================================
    游戏流程控制
 ============================================================ */
+function togglePanel(tabId, bodyId, force){
+  const tab = document.getElementById(tabId), body = document.getElementById(bodyId);
+  if (!tab || !body) return;
+  const open = force !== undefined ? force : !body.classList.contains('open');
+  body.classList.toggle('open', open);
+  tab.classList.toggle('open', open);
+}
+document.getElementById('tabQuest').addEventListener('click', () => togglePanel('tabQuest', 'questCard'));
+document.getElementById('tabHelp').addEventListener('click', () => togglePanel('tabHelp', 'helpCard'));
+document.getElementById('btnHow').addEventListener('click', () => {
+  const m = document.getElementById('startMore');
+  if (m) m.hidden = !m.hidden;
+});
 document.getElementById('btnStart').addEventListener('click', startGame);
+/* 返回主游戏：在 iframe 里通知大厅关闭，独立打开则回首页 */
+function exitToLobby(){
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch(e){}
+  try {
+    if (window.parent && window.parent !== window){
+      window.parent.postMessage({ type:'dino:exit' }, location.origin);
+      return;
+    }
+  } catch(e){}
+  if (history.length > 1 && document.referrer && document.referrer.indexOf(location.host) >= 0){
+    history.back();
+  } else {
+    location.href = '/';
+  }
+}
+['btnExitStart','btnExit','btnExitCaught','btnExitWin'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', exitToLobby);
+});
 document.getElementById('btnUnlock').addEventListener('click', () => {
   Sound.init(); Sound.on = true;
   startGame(true);
@@ -2519,8 +3441,8 @@ async function initCutscene(){
   csLoading = true;
   try {
     const [bm, cm] = await Promise.all([
-      import('https://polyfork.dev/cdn/backpacker-f56207.mjs'),
-      import('https://polyfork.dev/cdn/clips.mjs')
+      import('./vendor/backpacker-f56207.mjs'),
+      import('./vendor/clips.mjs')
     ]);
     const renderer = new THREE.WebGLRenderer({ canvas: csCanvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -2576,7 +3498,8 @@ async function initCutscene(){
     holder.add(person);
 
     const anim = await cm.animate(person, {
-      clips: ['Idle', 'Stand up', 'Pick up', 'Calling from rail']
+      clips: ['Idle', 'Stand up', 'Pick up', 'Calling from rail'],
+      base: './vendor/'          // 动作片段也走本地副本，断网照样播
     });
     const views = {
       prologue: { clip: 'Stand up',        cap: '序章 · 你从沙滩上撑起身',
@@ -2656,9 +3579,14 @@ function tickCutscene(dt){
   cs.renderer.render(cs.scene, cs.camera);
 }
 
-function showStory(title, lines, kind){
+function showStory(title, lines, kind, py){
   storyTitle.textContent = title;
   storyBody.innerHTML = lines.map(p => '<p>' + p + '</p>').join('');
+  // 爷爷的笔记里夹着 Python 卡片：把代码直接印在故事下面
+  if (py){
+    storyBody.insertAdjacentHTML('beforeend',
+      '<div class="story-py"><b>' + esc(py.title) + '</b><pre>' + esc(py.code) + '</pre><span>' + esc(py.note) + '</span></div>');
+  }
   storyPanel.hidden = false;
   playCutscene(kind || 'prologue');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -2684,6 +3612,8 @@ function respawn(){
   caughtScreen.hidden = true;
   player.x = SPAWN.x; player.z = SPAWN.z; player.vy = 0; player.yaw = 0; player.pitch = -0.05;
   player.hp = player.hpMax; player.lastHurt = performance.now();
+  player.combo = 0;
+  addAmmo(30);
   avatarYaw = Math.PI;
   const rex = dinoList.find(d=>d.key==='trex');
   if (rex){ rex.x = REX_HOME.x+20; rex.z = REX_HOME.z-30; rex.state='idle'; rex.stateT = 2; }
@@ -2694,10 +3624,13 @@ let pendingWin = false;
 function winGame(){
   won = true;
   Sound.win();
+  if (player.hp >= 60) unlockAchievement('clean');
+  if (player.time <= 180) unlockAchievement('swift');
   document.getElementById('winStory').innerHTML = STORY.ending.map(p => '<p>' + p + '</p>').join('');
   document.getElementById('winTime').textContent = fmtTime(player.time);
   document.getElementById('winDist').textContent = Math.floor(player.dist) + ' m';
   document.getElementById('winScore').textContent = player.score;
+  document.getElementById('winResearch').textContent = Object.keys(researched).length + ' / 12';
   document.exitPointerLock?.();
   // 先播结局小动画，看完再给结算
   pendingWin = true;
@@ -2708,10 +3641,28 @@ function winGame(){
    主循环
 ============================================================ */
 let last = performance.now();
+let lastHud = 0, lastMiniDraw = 0, campfireObj = null;
+let prT0 = performance.now(), prN = 0;
+/* 自适应分辨率：卡顿就降像素比，流畅了再慢慢升回去 */
+function adaptResolution(){
+  prN++;
+  const now = performance.now();
+  if (now - prT0 < 2500) return;
+  const fps = prN * 1000 / (now - prT0);
+  prT0 = now; prN = 0;
+  let next = prCur;
+  if (fps < 45 && prCur > 1.0) next = Math.max(1.0, prCur - 0.15);
+  else if (fps > 57 && prCur < PR_CAP) next = Math.min(PR_CAP, prCur + 0.05);
+  if (Math.abs(next - prCur) > 0.001){
+    prCur = next;
+    renderer.setPixelRatio(prCur);
+  }
+}
 function animate(now){
   requestAnimationFrame(animate);
   let dt = Math.min((now-last)/1000, 0.05);
   last = now;
+  adaptResolution();
   if (window.__simPause){ renderer.render(scene, camera); return; }
   const t = now/1000;
 
@@ -2728,7 +3679,8 @@ function animate(now){
     const len = Math.hypot(mx,mz);
     if (len > 0){ mx/=len; mz/=len; }
     player.sprint = keys['ShiftLeft'] || keys['ShiftRight'];
-    const spd = (player.sprint ? 11.6 : 7.2);
+    // 答题增益生效时跑得更快，方便追偷猎者
+    const spd = (player.sprint ? 11.6 : 7.2) * (buffSpeedOn() ? 1.35 : 1);
     player.x += mx*spd*dt;
     player.z += mz*spd*dt;
     resolveCollisions();
@@ -2755,15 +3707,20 @@ function animate(now){
         if (cl.type === 'egg'){
           player.eggs++;
           player.score += 10;
+          addAmmo(5);
+          if (player.eggs >= 12) unlockAchievement('eggs');
           Sound.chime();
           toast('救回一枚恐龙蛋！ (' + player.eggs + '/12)', 'egg');
         } else {
           player.amber++;
           player.score += 5;
+          addAmmo(5);
+          if (player.amber >= 6) unlockAchievement('notes');
           Sound.amber();
           toast('找到爷爷的追捕笔记 +5 分', 'amber');
           const ch = STORY.amber[Math.min(player.amber, 6)-1];
-          if (ch) setTimeout(()=>showStory('追捕笔记 · 第 ' + player.amber + ' 页', [ch], 'amber'), 600);
+          const py = NOTEBOOK_PY[Math.min(player.amber, 6)-1];
+          if (ch) setTimeout(()=>showStory('追捕笔记 · 第 ' + player.amber + ' 页', [ch], 'amber', py), 600);
         }
       } else {
         cl.marker.rotation.y += dt*1.6;
@@ -2784,8 +3741,9 @@ function animate(now){
           discovered[d.key] = true;
           player.book++;
           player.score += 3;
+          if (player.book >= 12) unlockAchievement('dex');
           Sound.book();
-          toast('发现新物种：' + d.species.cn + '（' + d.species.en + '）');
+          toast('发现新物种：' + d.species.cn + ' · 已加入图鉴（E 研究）');
           if (player.book === 3) toast('小任务完成 · 图鉴记录了 3 种，主线不受影响', 'egg');
         }
       }
@@ -2846,38 +3804,55 @@ function animate(now){
     if (avatar){
       // 跳跃时人物要跟着离地：player.y 是眼睛高度，减去 EYE 即脚底高度
       avatar.position.set(player.x, player.y - EYE, player.z);
-      const targetRot = len > 0 ? Math.atan2(mx, mz) : (player.yaw + Math.PI);
-      let dAng = targetRot - avatarYaw;
+      // 专业 FPS 习惯：身体始终朝向准星方向，侧移交给髋部扭转，枪口才不会乱指
+      const aimRot = player.yaw + Math.PI;
+      let dAng = aimRot - avatarYaw;
       while (dAng > Math.PI) dAng -= Math.PI*2;
       while (dAng < -Math.PI) dAng += Math.PI*2;
-      avatarYaw += dAng * Math.min(1, dt*10);
+      avatarYaw += dAng * Math.min(1, dt*14);
       avatar.rotation.y = avatarYaw;
+      // 髋部扭转：脚步朝向移动方向，避免侧移时“倒着走”
+      const moveRot = len > 0 ? Math.atan2(mx, mz) : aimRot;
+      let sd = moveRot - aimRot;
+      while (sd > Math.PI) sd -= Math.PI*2;
+      while (sd < -Math.PI) sd += Math.PI*2;
+      const hip = clamp(sd, -0.8, 0.8);
       if (avatarBones && avatarBones.lLeg){
         // polyfork 真人模型（Mixamo 骨骼）步态：手臂自然下垂 + 行走摆动
         const b = avatarBones, base = b.base;
+        b.lLeg.rotation.y = base.lLeg.y + hip;
+        b.rLeg.rotation.y = base.rLeg.y + hip;
         if (!player.onGround){
-          // 腾空姿态：双膝微屈，手臂略抬，停止走路摆动
+          // 腾空姿态：双膝微屈，双手仍然端住枪，停止走路摆动
           if (b.lLeg) b.lLeg.rotation.x = base.lLeg.x - 0.55;
           if (b.rLeg) b.rLeg.rotation.x = base.rLeg.x - 0.25;
-          if (b.lArm) b.lArm.rotation.set(-0.22, 0, -1.33);
-          if (b.rArm) b.rArm.rotation.set(-0.22, 0, 1.33);
-          if (b.lFore) b.lFore.rotation.x = base.lFore.x - 0.55;
-          if (b.rFore) b.rFore.rotation.x = base.rFore.x - 0.55;
+          if (b.lArm) b.lArm.rotation.set(-0.38, 0, -1.40);
+          if (b.rArm) b.rArm.rotation.set(-0.98, -0.10, 1.29);
+          if (b.lFore) b.lFore.rotation.x = base.lFore.x - 0.45;
+          if (b.rFore) b.rFore.rotation.x = base.rFore.x - 0.58;
         } else if (len > 0){
           const s = Math.sin(player.walkT*1.3), s2 = Math.sin(player.walkT*1.3 + Math.PI);
           if (b.lLeg) b.lLeg.rotation.x = base.lLeg.x + s*0.55;
           if (b.rLeg) b.rLeg.rotation.x = base.rLeg.x + s2*0.55;
-          if (b.lArm) b.lArm.rotation.set(-s*0.45, 0, -1.45);
-          if (b.rArm) b.rArm.rotation.set(-s2*0.45, 0, 1.45);
-          if (b.lFore) b.lFore.rotation.x = base.lFore.x - 0.3;
-          if (b.rFore) b.rFore.rotation.x = base.rFore.x - 0.3;
+          // 巡逻端枪：右手把枪稳在胸前，左臂自然摆动，不会再整条甩起来插进身体
+          if (b.lArm) b.lArm.rotation.set(-s*0.30, 0, -1.43);
+          if (b.rArm) b.rArm.rotation.set(-0.92 - s*0.02, -0.10, 1.30);
+          if (b.lFore) b.lFore.rotation.x = base.lFore.x - 0.30;
+          if (b.rFore) b.rFore.rotation.x = base.rFore.x - 0.62;
         } else {
           if (b.lLeg) b.lLeg.rotation.x = base.lLeg.x;
           if (b.rLeg) b.rLeg.rotation.x = base.rLeg.x;
-          if (b.lArm) b.lArm.rotation.set(0, 0, -1.45);
-          if (b.rArm) b.rArm.rotation.set(0, 0, 1.45);
-          if (b.lFore) b.lFore.rotation.x = base.lFore.x;
-          if (b.rFore) b.rFore.rotation.x = base.rFore.x;
+          if (b.lArm) b.lArm.rotation.set(-0.20, 0, -1.42);
+          if (b.rArm) b.rArm.rotation.set(-0.92, -0.10, 1.30);
+          if (b.lFore) b.lFore.rotation.x = base.lFore.x - 0.28;
+          if (b.rFore) b.rFore.rotation.x = base.rFore.x - 0.62;
+        }
+        // 瞄准姿势：双臂抬起端枪
+        if (VIEW.aim){
+          if (b.rArm) b.rArm.rotation.set(-1.15, -0.15, 1.28);
+          if (b.rFore) b.rFore.rotation.x = base.rFore.x - 0.75;
+          if (b.lArm) b.lArm.rotation.set(-1.20, 0.15, -1.28);
+          if (b.lFore) b.lFore.rotation.x = base.lFore.x - 0.85;
         }
       } else if (avatar.userData.isHuman){
         const u = avatar.userData;
@@ -2885,44 +3860,48 @@ function animate(now){
           const s = Math.sin(player.walkT*1.25), s2 = Math.sin(player.walkT*1.25 + Math.PI);
           u.legL.rotation.x = s*0.6; u.legR.rotation.x = s2*0.6;
           u.armL.rotation.x = -s*0.5; u.armR.rotation.x = -s2*0.5;
+          u.legL.rotation.y = hip; u.legR.rotation.y = hip;
         } else {
           u.legL.rotation.x = 0; u.legR.rotation.x = 0;
           u.armL.rotation.x = 0; u.armR.rotation.x = 0;
+          u.legL.rotation.y = hip; u.legR.rotation.y = hip;
         }
       } else if (avatarBinfo){
         if (len > 0) setLegs(avatarBinfo, player.walkT*1.25, 0.5, false);
         else resetLegs(avatarBinfo);
       }
-      // 枪跟着右手走动（高度/前后跟手，左右保持在腰间），始终朝向化身正前方
-      if (playerGun && avatarBones && avatarBones.rHand){
-        const v = new THREE.Vector3();
-        avatarBones.rHand.getWorldPosition(v);
-        avatar.worldToLocal(v);
-        playerGun.position.set(-0.46, v.y - 0.20, v.z + 0.06);
+      // 枪：端在右手前方，枪口始终朝化身正前方（也就是准星方向）
+      if (playerGun){
+        if (avatarBones && avatarBones.rHand){
+          // 枪跟着右手走，并往前送一点，让枪托落在身体外侧，不会穿进躯干
+          avatarBones.rHand.getWorldPosition(gunHandV);
+          avatar.worldToLocal(gunHandV);
+          playerGun.position.set(gunHandV.x, gunHandV.y - 0.04, gunHandV.z + (VIEW.aim ? 0.20 : 0.30));
+        } else {
+          playerGun.position.set(VIEW.aim ? -0.30 : -0.34, VIEW.aim ? 1.20 : 1.16, VIEW.aim ? 0.30 : 0.42);
+        }
+        playerGun.rotation.set(
+          VIEW.aim ? -0.10 : -0.08,
+          VIEW.aim ? 0.03 : -0.04,
+          Math.sin(player.walkT*1.3)*(VIEW.aim ? 0.005 : 0.02)
+        );
       }
     }
-    // 第三人称相机：在玩家斜后方跟随，看向角色头部
-    const camDist = 5.0, camH = 2.3;
-    const camX = player.x + Math.sin(player.yaw)*camDist;
-    const camZ = player.z + Math.cos(player.yaw)*camDist;
-    let camY = (player.y - EYE) + camH;
-    const camGround = terrainHeight(camX, camZ);
-    camY = Math.max(camY, camGround + 0.7);
-    camera.position.set(camX, camY, camZ);
-    // 鼠标俯仰作用于注视点：上移看远看高，下移看脚下
-    const lookF = player.pitch * 1.6;
-    const lookU = 1.5 + player.pitch * 1.8;
-    camera.lookAt(
-      player.x - Math.sin(player.yaw)*lookF,
-      (player.y - EYE) + lookU,
-      player.z - Math.cos(player.yaw)*lookF
-    );
+    // 相机：朝向只由 yaw/pitch 决定，屏幕正中的准星 = 真实弹道方向
+    updateCamera(dt);
+    // 终端：走近才亮提示，走远了自动收起（渐进式，不占画面）
+    const nearTerm = dist2(player.x, player.z, TERM_POS.x, TERM_POS.z) < 4.6;
+    if (termPrompt) termPrompt.classList.toggle('on', nearTerm && !terminalOpen);
+    if (termMarker){
+      termMarker.orb.position.y = 1.7 + Math.sin(t*2.4)*0.22;
+      termMarker.group.rotation.y += dt*0.7;
+    }
     // 太阳跟随玩家
     sun.position.set(player.x+70, 130, player.z+45);
     sun.target.position.set(player.x, 0, player.z);
     sun.target.updateMatrixWorld();
-    // HUD
-    updateHUD();
+    // HUD：10Hz 刷新即可，避免每帧写 DOM 引发重排
+    if (now - lastHud > 100){ updateHUD(); lastHud = now; }
   }
 
   // 行踪图打开时：主角原地不动，偷猎者继续在地图上移动，点位实时刷新
@@ -2948,13 +3927,18 @@ function animate(now){
     cl.group.rotation.y += dt*0.2;
   }
   // 营地篝火跳动
-  const fire = scene.getObjectByName('campfire');
+  if (!campfireObj) campfireObj = scene.getObjectByName('campfire');
+  const fire = campfireObj;
   if (fire){
     fire.scale.set(1 + Math.sin(t*9)*.09, 1 + Math.sin(t*13)*.2, 1 + Math.cos(t*8)*.09);
   }
-  drawCompass();
-  drawMinimap();
+  if (now - lastMiniDraw > 80){ drawMinimap(); lastMiniDraw = now; }
   renderer.render(scene, camera);
+  // 第一人称武器层：清掉深度再画，永远不会被地形 / 恐龙挡住
+  if (viewRoot && viewRoot.visible){
+    renderer.clearDepth();
+    renderer.render(viewScene, viewCamera);
+  }
   tickCutscene(dt);
 }
 /* 恐龙的身体是实心的：玩家不能站进它肚子里，用「沿朝向的矩形」挡住 */
@@ -3073,6 +4057,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(w, h);
   camera.aspect = w/h;
   camera.updateProjectionMatrix();
+  viewCamera.aspect = w/h;
+  viewCamera.updateProjectionMatrix();
   resizeCutscene();
 });
 
@@ -3081,7 +4067,8 @@ window.addEventListener('resize', () => {
     await loadAll();
   } catch(e){
     loadErr.style.display = 'block';
-    loadMsg.textContent = e.message;
+    loadErr.textContent = '加载失败：' + ((e && e.message) || e) + '，请刷新重试';
+    loadMsg.textContent = '';
     console.error(e);
     return;
   }
@@ -3091,6 +4078,7 @@ window.addEventListener('resize', () => {
   makeCollectibles();
   populate();
   spawnPoachers();
+  buildFieldTerminal(6, 116);
   // 枪口火光（麻醉枪射击时短暂出现）
   muzzle = new THREE.Mesh(
     new THREE.SphereGeometry(.16, 10, 8),
@@ -3107,20 +4095,33 @@ window.addEventListener('resize', () => {
   window.__scanOpen = () => scannerOpen;
   window.__stepFoeBullets = (dt, n) => { for (let i=0;i<(n||1);i++) updateFoeBullets(dt); };
   window.__stepDarts = (dt, n) => { for (let i=0;i<(n||1);i++) updateDarts(dt); };
+  window.__camState = () => ({ boom: camBoom, fade: avatarFade, cy: camera.position.y, fov: camera.fov });
   window.__THREE = THREE; window.__terrain = terrainHeight; window.__scene = scene; window.__terrainMesh = terrain;
+  window.__renderer = renderer;
+  window.__VIEW = VIEW; window.__toggleView = toggleView;
+  window.__termPos = TERM_POS; window.__openTerminal = (t) => openTerminal(t);
+  window.__researched = researched;
+  window.__discovered = discovered;
+  window.__species = SPECIES;
+  window.__unlocked = unlocked; window.__achievements = ACHIEVEMENTS;
+  window.__buff = () => ({
+    fire: buffFireOn(), speed: buffSpeedOn(),
+    fireLeft: buffFireLeft(), speedLeft: buffSpeedLeft()
+  });
+  window.__quizAnswer = () => (termTab === 'dex' ? dexQuiz : trainQuiz)?.question?.answer ?? -1;
+  window.__answerQuiz = (i) => answerQuiz(i);
   loadAvatar();
-  document.getElementById('footChips').innerHTML = entries.map(([,id])=>'<span class="foot-chip">'+id+'</span>').join('');
+  buildViewmodel();
   // 关闭 loading，展示开始界面（沉浸式：直接全屏 3D 世界）
   loading.hidden = true;
   startScreen.hidden = false;
-  document.body.classList.add('immersive');
   requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
   // 预渲染一帧
   camera.position.set(SPAWN.x, terrainHeight(SPAWN.x, SPAWN.z)+EYE, SPAWN.z);
   camera.rotation.y = 0.4; camera.rotation.x = -0.05;
   sun.position.set(SPAWN.x+70, 130, SPAWN.z+45);
   sun.target.position.set(SPAWN.x, 0, SPAWN.z);
-  updateHUD(); drawCompass(); drawMinimap();
+  updateHUD(); drawMinimap();
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 })();

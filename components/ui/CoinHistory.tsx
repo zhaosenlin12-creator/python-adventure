@@ -77,6 +77,7 @@ export default function CoinHistory({ isOpen, onClose, token }: CoinHistoryProps
       decoration_purchase: '购买装饰',
       system_update_compensation_20260406: '系统更新补给',
       code_research: 'Code Research 奖励',
+      maze_clear: '3D 编程迷宫通关',
     };
     return labels[source] || source;
   };

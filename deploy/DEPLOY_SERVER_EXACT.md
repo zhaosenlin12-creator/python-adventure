@@ -3,6 +3,9 @@
 Build the two zips on the dev machine, upload them to the live code dirs, and
 let the bundled post-upload scripts do the rest. No `git pull` on the server.
 
+> 中文注释版一次性命令见 `deploy/DEPLOY_ONE_SHOT_CN.md`。
+> 前端建议用 root 执行；后端可以用 game。
+
 ## Server facts
 
 - Frontend code dir: `/www/wwwroot/game`, PM2 app `game`
@@ -80,15 +83,26 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/www/se
 /bin/rm -rf .next
 /usr/bin/unzip -oq game-deploy.zip
 /bin/chmod +x deploy/*.sh
+/bin/chown -R game:game /www/wwwroot/game
+/bin/chmod -R u+rwX,go+rX /www/wwwroot/game
 /bin/bash deploy/post-upload-frontend.sh
 ```
 
-The script repairs ownership and `.next` read/execute permissions as root,
-starts the Next.js process through `game`, and verifies both the release marker
-and collision runtime signature through the active `/world` chunk graph. The
-expected marker for the current package is `v20261003-collision-deploy-r2`.
+The script repairs ownership and read/execute permissions for the whole app
+directory as root, starts the Next.js process through `game`, and verifies both
+the release marker and collision runtime signature through the active `/world`
+chunk graph. The expected marker for the current package is
+`v20261201-maze3d-immersive-r1`.
 Do not run `npm install` manually: the bundled script uses `npm ci --omit=dev`
 and never rewrites `package-lock.json`.
+
+> Why 502 after a frontend deploy: Windows-built zips can store directory
+> entries without the directory attribute, so Linux `unzip` creates new
+> directories as `644` (no `x`). Next.js scans `public/` on start, hits
+> `EACCES ... scandir`, crash-loops, and Nginx serves 502. Always run
+> `chmod -R u+rwX,go+rX "$APP_DIR"` after extraction. The packaging scripts
+> now repair zip entry attributes as well, and `post-upload-frontend.sh`
+> aborts early if any directory still lacks the owner execute bit.
 
 If the archive was already extracted and the permission error is shown, run the
 same script as `root`; do not run it directly as `game`:
@@ -96,7 +110,7 @@ same script as `root`; do not run it directly as `game`:
 ```bash
 cd /www/wwwroot/game
 /bin/chown -R game:game /www/wwwroot/game
-/bin/chmod -R u+rwX,go+rX /www/wwwroot/game/.next
+/bin/chmod -R u+rwX,go+rX /www/wwwroot/game
 /bin/bash deploy/post-upload-frontend.sh
 ```
 
@@ -106,7 +120,7 @@ proxy cache is serving an old HTML response. Ask the server administrator to
 purge `/www/server/nginx/proxy_cache_dir/` and reload Nginx, then verify:
 
 ```bash
-curl -fsS "https://game.codebn.cn/build-info.json?release=v20261003-collision-deploy-r2"
+curl -fsS "https://game.codebn.cn/build-info.json?release=v20261201-maze3d-immersive-r1"
 ```
 
 Verify:
@@ -132,3 +146,5 @@ crontab -u game -l
 - Never use `git pull` on the server for a normal release.
 - Always confirm the package SHA256 in `release/SHA256SUMS.txt` before upload.
 - Always deploy backend to `/www/wwwroot/game-backend`, frontend to `/www/wwwroot/game`.
+- Always `rm -rf .next` before extracting the frontend zip.
+- Always `chown -R game:game` + `chmod -R u+rwX,go+rX` on the frontend dir before starting it.

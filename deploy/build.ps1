@@ -66,6 +66,36 @@ function Convert-ShellScriptsToLf {
     }
 }
 
+function Repair-ZipEntryAttributes {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    # Windows 的 Compress-Archive 不会给目录条目写「目录属性」。
+    # Linux 的 unzip 拿到这种条目会把目录建成 644（没有 x），
+    # game 用户就进不去，Next 启动扫描 public 时会 EACCES 崩掉。
+    # 这里统一补成 Unix 0755 目录 / 0644 文件。
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::Open(
+        (Resolve-Path -LiteralPath $Path),
+        [System.IO.Compression.ZipArchiveMode]::Update
+    )
+    try {
+        foreach ($entry in $archive.Entries) {
+            if ($entry.FullName -match '[\\/]$') {
+                # DOS 目录位 0x10 + Unix 040755
+                $entry.ExternalAttributes = [int](0x10 -bor (0x41ED -shl 16))
+            } else {
+                # Unix 0100644
+                $entry.ExternalAttributes = [int](0x81A4 -shl 16)
+            }
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
 Write-Host "[1/5] Install dependencies if needed..." -ForegroundColor Yellow
 if (-not (Test-Path "node_modules")) {
     npm install
@@ -135,6 +165,7 @@ Convert-ShellScriptsToLf -Root $stageDir
 
 Write-Host "[5/5] Create deployment zip..." -ForegroundColor Yellow
 Compress-Archive -Path "$stageDir\*" -DestinationPath $zipFile -Force
+Repair-ZipEntryAttributes -Path $zipFile
 Remove-TreeSafely -Path $stageDir
 
 & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts/verify-deploy-packages.ps1" -Packages $zipFile
@@ -172,5 +203,5 @@ Write-Host "Next steps:" -ForegroundColor Yellow
 Write-Host "1. Upload $zipFile to /www/wwwroot/game/ on the server." -ForegroundColor White
 Write-Host "2. As root, run: rm -rf /www/wwwroot/game/.next && unzip -oq game-deploy.zip" -ForegroundColor White
 Write-Host "3. As root, run: chmod +x deploy/*.sh && bash deploy/post-upload-frontend.sh" -ForegroundColor White
-Write-Host "4. Expected release marker: v20261003-collision-deploy-r2" -ForegroundColor White
+Write-Host "4. Expected release marker: v20261201-maze3d-immersive-r1" -ForegroundColor White
 Write-Host ""

@@ -81,20 +81,96 @@ async function passSpawnScreen(page) {
     }
 }
 
-/** 走到答题面板；返回是否成功站到面板前。 */
-async function approachPanel(page) {
-    for (let attempt = 0; attempt < 25; attempt += 1) {
-        const panel = await page.evaluate(() => window.__typing3d?.panel?.() ?? null);
-        if (panel) {
-            await page.evaluate(
-                ([x, z]) => window.__typing3d?.teleport?.(x, z - 2.4),
-                [panel.x, panel.z],
-            );
-        }
-        if (await page.locator('[data-testid="typing-3d-panel-button"]').count()) return true;
-        await page.waitForTimeout(350);
+/** 敲一段文字进输入框并回车。 */
+async function typeAnswer(page, text) {
+    const input = page.locator('[data-testid="typing-3d-input"]');
+    await input.waitFor({ state: "visible", timeout: 15_000 });
+    await input.fill("");
+    await page.keyboard.type(text, { delay: 6 });
+    await page.keyboard.press("Enter");
+}
+
+/** 等游戏进入某个阶段（比固定 sleep 稳，慢机器上也不会踩空）。 */
+async function waitPhase(page, expected, timeout = 15_000) {
+    await page.waitForFunction(
+        (value) => window.__typing3dUi?.phase?.() === value,
+        expected,
+        { timeout },
+    );
+}
+
+/** 打开某块面板并等打字框就位。 */
+async function openPanel(page, panel) {
+    // 上一条线索的收尾动画还没跑完的时候不能开新面板
+    await waitPhase(page, "playing");
+    await page.evaluate((id) => window.__typing3d?.openPanel?.(id), panel.id);
+    await page
+        .locator('[data-testid="typing-3d-input"]')
+        .waitFor({ state: "visible", timeout: 15_000 });
+    // 开对了没有？开错面板的话后面全白搭
+    const task = await page.evaluate(() => window.__typing3dUi?.task?.() ?? null);
+    if (task?.panelId !== panel.id) {
+        throw new Error(`面板开错了：想开 ${panel.id}（${panel.kind}），实际 ${JSON.stringify(task)}`);
     }
-    return false;
+}
+
+/**
+ * 清空一间房：所有线索碑敲完，再去解密台按时间顺序拼一遍。
+ *
+ * 新版流程是「探索 → 归档线索 → 解密 → 开门」，不是答对一题就开门。
+ */
+async function clearRoom(page) {
+    const pinyinMode = await page.evaluate(
+        () => window.__typing3dUi?.inputMode?.() === "pinyin",
+    );
+    const clues = await page.evaluate(() => window.__typing3dUi?.clues?.() ?? []);
+    const cluePanels = await page.evaluate(() => window.__typing3d?.cluePanels?.() ?? []);
+    for (let index = 0; index < cluePanels.length; index += 1) {
+        await openPanel(page, cluePanels[index]);
+        const clue = clues[index];
+        if (!clue) return { ok: false, reason: `第 ${index + 1} 条线索读不到` };
+        await typeAnswer(page, pinyinMode ? clue.pinyin : clue.text);
+        // 答对了这条线索才会归档，打字框随后自己关掉。
+        // 等阶段回到 playing 再走，比睡固定时间稳。
+        try {
+            await waitPhase(page, "playing", 10_000);
+        } catch {
+            const archived = await page.evaluate(
+                () => window.__typing3dUi?.mission?.()?.archived?.length ?? 0,
+            );
+            return { ok: false, reason: `第 ${index + 1} 条线索没敲对（已归档 ${archived} 条）` };
+        }
+    }
+    const decrypt = await page.evaluate(() => window.__typing3d?.decryptPanel?.() ?? null);
+    if (!decrypt) return { ok: false, reason: "读不到解密台" };
+    await openPanel(page, decrypt);
+    for (const clue of clues) {
+        const before = await page.evaluate(
+            () => window.__typing3dUi?.mission?.()?.decryptDone ?? 0,
+        );
+        await typeAnswer(page, pinyinMode ? clue.pinyin : clue.text);
+        // 解密台要按时间正序接，接对一条进度才会 +1
+        try {
+            await page.waitForFunction(
+                (n) => (window.__typing3dUi?.mission?.()?.decryptDone ?? 0) > n,
+                before,
+                { timeout: 10_000 },
+            );
+        } catch {
+            return { ok: false, reason: `解密台接错了「${clue.text}」` };
+        }
+    }
+    // 解密完会弹剧情卡片，不关掉就没法走
+    await page
+        .waitForSelector('[data-testid="typing-3d-story-continue"]', { timeout: 15_000 })
+        .catch(() => undefined);
+    if (await page.locator('[data-testid="typing-3d-story-continue"]').count()) {
+        await page.click('[data-testid="typing-3d-story-continue"]');
+        await page.waitForTimeout(400);
+    }
+    // 解密完成后打字框会自己收起来，阶段回到 playing 才能穿门
+    await waitPhase(page, "playing", 10_000);
+    return { ok: true };
 }
 
 /** 穿过门进入下一关（直接挪到门口外侧，触发换关判定）。 */
@@ -103,9 +179,7 @@ async function passDoor(page) {
     if (!door) return { ok: false, reason: "读不到门的位置" };
     const before = (await page.locator('[data-testid="typing-3d-level"]').textContent()) ?? "";
     // 打字弹层还开着的时候阶段不是 playing，引擎会忽略穿门，先等它关掉
-    await page
-        .waitForSelector('[data-testid="typing-3d-question"]', { state: "detached", timeout: 8000 })
-        .catch(() => undefined);
+    await waitPhase(page, "playing", 10_000).catch(() => undefined);
     await page.evaluate(
         ([x, z]) => window.__typing3d?.teleport?.(x, z + 1.2),
         [door.x, door.z],
@@ -155,30 +229,19 @@ async function main() {
     let cleared = 0;
 
     for (let level = 1; level <= TOTAL; level += 1) {
-        if (!(await approachPanel(page))) {
-            check(`第 ${level} 关：走到答题面板`, false);
+        let room;
+        try {
+            room = await clearRoom(page);
+        } catch (error) {
+            room = { ok: false, reason: error instanceof Error ? error.message : String(error) };
+        }
+        if (!room.ok) {
+            check(`第 ${level} 关：清房间`, false, room.reason ?? "");
             break;
         }
-        await page.click('[data-testid="typing-3d-panel-button"]');
-        await page.waitForSelector('[data-testid="typing-3d-question"]', { timeout: 15_000 });
-        await page.waitForTimeout(200);
-
-        const pinyin = await page
-            .locator('[data-testid="typing-3d-pinyin"]')
-            .textContent()
-            .catch(() => null);
-        const question = await page.locator('[data-testid="typing-3d-question"]').textContent();
-        const raw = (pinyin && pinyin.trim()) || (question || "").trim();
-        // 真键盘敲不出声调符号，故意去掉声调再敲
-        const answer = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-
-        await page.keyboard.type(answer, { delay: 8 });
-        await page.keyboard.press("Enter");
-        await page.waitForTimeout(700);
-
         const doorOpen = await page.evaluate(() => window.__typing3d?.doorOpen?.() ?? false);
         if (!doorOpen) {
-            check(`第 ${level} 关：答对后门打开`, false, `题目「${raw.slice(0, 16)}」`);
+            check(`第 ${level} 关：解密后门打开`, false);
             break;
         }
         const passed = await passDoor(page);

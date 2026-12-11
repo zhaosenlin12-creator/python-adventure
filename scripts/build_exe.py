@@ -66,7 +66,6 @@ def build_frontend() -> None:
     # 静态导出不支持 API 路由，这些要先移开（导出后由 FastAPI 直接提供）
     routes = [
         BACKEND.parent / "app" / "api" / "typing" / "[...path]" / "route.ts",
-        BACKEND.parent / "app" / "api" / "v1" / "launcher" / "[game]" / "route.ts",
     ]
     next_dir = REPO / ".next"
 

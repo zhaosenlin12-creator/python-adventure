@@ -13,10 +13,11 @@ import { useEditorStore } from "@/store/editorStore";
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/config/api";
 import { CustomLevelData, LevelTemplate } from "@/types/editor";
-import { Plus, FolderOpen, Layout, ArrowLeft, Loader2, Trash2, Globe, X, AlertCircle } from "lucide-react";
+import { Plus, FolderOpen, Layout, ArrowLeft, Trash2, Globe, X } from "lucide-react";
 import CommunityBrowserModal from "./CommunityBrowserModal";
 import { getCommunityLevel, recordPlay } from "@/lib/api/community";
 import { toFriendlyMessage } from "@/lib/utils/friendlyError";
+import { GamePanelError, GamePanelLoading } from "@/components/ui/GamePanelState";
 import { getRandomQuestions } from "@/lib/api/userQuestions";
 import type { CommunityLevelDetail } from "@/types/community";
 import VirtualController from "@/components/game/VirtualController";
@@ -1081,9 +1082,13 @@ export default function CreativeWorkshopMenu({
         <div className="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-3 bg-red-900/50 border border-red-500/50 rounded-lg text-red-300">
-              {error}
-            </div>
+            <GamePanelError
+              className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-950/30"
+              title="操作没有完成"
+              message={error}
+              onRetry={() => setError(null)}
+              retryLabel="知道了"
+            />
           )}
 
           {/* New Level Tab */}
@@ -1112,9 +1117,7 @@ export default function CreativeWorkshopMenu({
           {activeTab === "load" && (
             <div>
               {isLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-                </div>
+                <GamePanelLoading />
               ) : savedLevels.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12">
                   <div className="text-6xl mb-6">📂</div>

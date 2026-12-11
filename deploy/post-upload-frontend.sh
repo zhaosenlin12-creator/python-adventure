@@ -63,7 +63,18 @@ fi
 if [ "$IS_ROOT" -eq 1 ]; then
     mkdir -p /www/wwwlogs /www/server/nginx/proxy_cache_dir
     chown -R "$OWNER_USER:$OWNER_GROUP" "$APP_DIR"
-    chmod -R u+rwX,go+rX "$APP_DIR/.next"
+    # 不只是 .next：Next 启动时会扫描 public，旧版本曾因为 public 上层目录
+    # 权限不对，game 用户 scandir 失败导致进程崩溃循环，线上表现为 502。
+    chmod -R u+rwX,go+rX "$APP_DIR"
+fi
+
+# 硬检查：任何目录缺少 owner 的 x 权限，Next 一扫描就会 EACCES。
+# 这里提前拦住，避免部署「看似成功」之后才在日志里发现 502。
+BAD_DIRS="$(find "$APP_DIR" -type d ! -perm -u+x -print -quit 2>/dev/null || true)"
+if [ -n "$BAD_DIRS" ]; then
+    echo "ERROR: directory without execute permission: $BAD_DIRS"
+    echo "Run as root: chown -R $OWNER_USER:$OWNER_GROUP $APP_DIR && chmod -R u+rwX,go+rX $APP_DIR"
+    exit 1
 fi
 
 run_as_owner "cd '$APP_DIR' && npm ci --omit=dev --no-audit --no-fund"

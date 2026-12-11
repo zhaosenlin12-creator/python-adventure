@@ -658,7 +658,14 @@ export default function EditorPageContent() {
     setAnswerResult(null);
 
     // Exit test mode (restores snapshot)
-    exitTestMode();
+    // 兜一层：万一某个场景监听器在恢复快照时抛错，
+    // 也必须保证场景切回编辑器，不能把整个退出流程打断。
+    try {
+      exitTestMode();
+    } catch (e) {
+      console.error('[EditorPage] exitTestMode failed, forcing state reset:', e);
+      useEditorStore.setState({ isTestMode: false, testModeSnapshot: null });
+    }
     setTestLevelData(null);
 
     const editorState = useEditorStore.getState();
@@ -922,6 +929,28 @@ export default function EditorPageContent() {
       window.removeEventListener("playerDeath", handlePlayerDeath);
     };
   }, [handleStartTest, handleExitTest, showCustomQuiz, testQuestions]);
+
+  // 开发期给自动化验收用的小钩子，正式构建会被去掉。
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    (window as unknown as { __editorDebug?: unknown }).__editorDebug = {
+      game: () => gameRef.current,
+      isTestMode: () => useEditorStore.getState().isTestMode,
+      isEditing: () => isEditing,
+      canvasCount: () => containerRef.current?.querySelectorAll("canvas").length ?? 0,
+      activeScenes: () =>
+        (gameRef.current?.scene.getScenes(true) ?? []).map((scene) => scene.scene.key),
+      startTest: () => handleStartTest(),
+      exitTest: () => handleExitTest(),
+      /** 模拟到达终点：跟 PlatformGameScene 发出的通关事件完全一致。 */
+      completeTest: () =>
+        window.dispatchEvent(
+          new CustomEvent("testModeComplete", {
+            detail: { success: true, score: 0, timeElapsed: 0, message: "QA 模拟通关" },
+          }),
+        ),
+    };
+  }, [handleStartTest, handleExitTest, isEditing]);
 
   // Redirect if not authenticated
   useEffect(() => {

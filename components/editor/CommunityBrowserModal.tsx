@@ -15,6 +15,11 @@ import {
   unpublishLevel,
 } from "@/lib/api/community";
 import { toFriendlyMessage } from "@/lib/utils/friendlyError";
+import {
+  GamePanelEmpty,
+  GamePanelError,
+  GamePanelLoading,
+} from "@/components/ui/GamePanelState";
 import type {
   CommunityLevelSummary,
   CommunityLevelListResponse,
@@ -27,7 +32,6 @@ import {
   Play,
   Users,
   Calendar,
-  AlertCircle,
   Globe,
   ChevronDown,
   Star,
@@ -365,35 +369,26 @@ export default function CommunityBrowserModal({
         <div className="flex-1 overflow-y-auto p-4">
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-3 bg-red-900/50 border border-red-500/50 rounded-lg flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
-              <span className="text-red-200">{error}</span>
-              <button
-                onClick={() => setError(null)}
-                className="ml-auto text-red-400 hover:text-red-300"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <GamePanelError
+              className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-950/30"
+              title="社区关卡加载失败"
+              message={error}
+              onRetry={() => {
+                setError(null);
+                void fetchLevels(1, false);
+              }}
+            />
           )}
 
           {/* Loading State */}
-          {isLoading && (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-              <span className="ml-3 text-slate-300">加载中...</span>
-            </div>
-          )}
+          {isLoading && <GamePanelLoading />}
 
           {/* Empty State */}
           {!isLoading && levels.length === 0 && (
-            <div className="text-center py-12">
-              <Globe className="w-16 h-16 text-yellow-600/50 mx-auto mb-4" />
-              <p className="text-slate-400">暂无社区关卡</p>
-              <p className="text-slate-400 text-sm mt-2">
-                成为第一个发布关卡的创作者吧！
-              </p>
-            </div>
+            <GamePanelEmpty
+              title="暂无社区关卡"
+              description="成为第一个发布关卡的创作者吧"
+            />
           )}
 
           {/* Level Grid */}

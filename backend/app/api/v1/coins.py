@@ -21,6 +21,7 @@ CLIENT_COIN_LIMITS = {
     "wheel_spin": 100,
     "campaign_level_complete": 300,
     "code_research": 300,
+    "maze_clear": 150,
 }
 MAX_DESCRIPTION_LENGTH = 255
 

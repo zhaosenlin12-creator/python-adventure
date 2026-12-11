@@ -144,28 +144,17 @@ tmp-br-host-before-fill.png
 /kenney_pico-8-city/
 /kenney_pico-8-city.zip
 
-# 3D 打字闯关（Ursina）运行时缓存：字体副本 / __pycache__
-
 # 3D 打字闯关（网页版）QA 截图输出
 .qa-typing3d/
 .qa-home/
-.qa-aquapark/
-game3d/.fontcache/
-game3d/**/__pycache__/
-game3d/.game3d.pid
-aquapark/.aquapark.pid
+.qa-typing3d-story/
+.qa-typing3d-knowledge/
+.qa-typing3d-levelrace/
+.qa-maze3d/
+.qa-editor/
 
 # AI image generation response metadata may contain temporary signed URLs.
 art/**/*.json
-
-# Aquapark.io 复刻（Ursina）：打包时生成的图标 / 缓存 / 构建产物
-aquapark/assets/*
-!aquapark/assets/aquapark.ico
-aquapark_save.json
-aquapark/**/__pycache__/
-build/pyinstaller_aquapark/
-dist/AquaparkIO/
-dist/AquaparkIO-win-x64.zip
 
 # 仓库根目录的人工验收截图 / 临时脚本（不入库）
 /c[0-9].png
@@ -213,6 +202,12 @@ start-local.bat
 # 合并/验收时临时对比文件
 .qa_*
 .qa-site/
+.qa-dino/
+.qa-dino-iframe/
+.qa-typing3d-knowledge/
+scripts/.qa-dino/
+scripts/.qa-shots/
+scripts/.shot.mjs
 
-# 桌面版 3D 打字闯关的本机战绩存档（每台机器一份，不入库）
-typing3d_records.json
+# 开发服务守护进程的运行时文件（pid / 状态 / 日志）
+.dev/
