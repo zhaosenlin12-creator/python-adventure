@@ -19,7 +19,7 @@ import { Level } from "@/lib/levels";
 import { getLearningChapter, getLearningCopy, type LearningSubjectId } from "@/lib/learningHub";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Trophy, LogOut, User, Volume2, VolumeX, Languages, Globe2, BrainCircuit, ExternalLink, Keyboard, Gamepad2, Mountain, Menu, ChevronDown, Footprints, X, Compass } from "lucide-react";
+import { Trophy, LogOut, User, Volume2, VolumeX, Languages, Globe2, BrainCircuit, ExternalLink, Keyboard, Gamepad2, Mountain, Menu, Waves, ChevronDown, Footprints, Skull, X, Compass } from "lucide-react";
 import Footer from "@/components/Footer";
 import CoinBalance from "@/components/ui/CoinBalance";
 import CoinHistory from "@/components/ui/CoinHistory";
@@ -323,6 +323,12 @@ export default function Home() {
         router.push('/world');
     };
 
+    const handleEnterTomb = () => {
+        // 停止主页音乐
+        musicManager.stop();
+        router.push('/tomb');
+    };
+
     const handleOpenAiResearch = () => {
         if (typeof window === 'undefined') return;
         window.open(AI_RESEARCH_URL, '_blank', 'noopener,noreferrer');
@@ -381,6 +387,16 @@ export default function Home() {
     };
 
      const topQuickLinks = [
+        {
+            id: 'tomb',
+            testId: 'tomb-entry-button',
+            label: t('btn.tombMurder'),
+            title: '进入古墓剧本杀（3D 沉浸推理）',
+            Icon: Skull,
+            iconClassName: 'text-indigo-300',
+            buttonClassName: 'top-action-tomb border-indigo-300/40 bg-indigo-500/15 text-indigo-100 shadow-indigo-500/10',
+            onClick: handleEnterTomb,
+        },
         {
             id: 'typing',
             testId: 'typing-entry-button',
@@ -646,71 +662,118 @@ export default function Home() {
                             </div>
                         )}
                     </div>
-                    <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 bg-blue-900/30 rounded">
-                        <User className="w-4 h-4 text-blue-400" />
-                        <span className="text-xs sm:text-sm">Lv.{userLevel}</span>
+
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                        <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 bg-blue-900/30 rounded">
+                            <User className="w-4 h-4 text-blue-400" />
+                            <span className="text-xs sm:text-sm">Lv.{userLevel}</span>
+                        </div>
+                        {/* 金币显示 */}
+                        <CoinBalance
+                            initialCoins={coins}
+                            size="sm"
+                            onClick={() => setShowCoinHistory(true)}
+                        />
+                        <button
+                            onClick={handleToggleMute}
+                            className="p-2 sm:p-2 hover:bg-blue-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            title={isMuted ? t('btn.soundOff') : t('btn.soundOn')}
+                        >
+                            {isMuted ? (
+                                <VolumeX className="w-5 h-5 text-gray-400" />
+                            ) : (
+                                <Volume2 className="w-5 h-5 text-green-400" />
+                            )}
+                        </button>
+                        <button
+                            onClick={handleToggleLanguage}
+                            className="p-2 hover:bg-blue-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            title={language === 'cn' ? t('btn.switchToEnglish') : t('btn.switchToChinese')}
+                        >
+                            <Languages className="w-5 h-5 text-blue-400" />
+                            <span className="ml-1 text-xs hidden sm:inline">{language === 'cn' ? 'EN' : '\u4e2d'}</span>
+                        </button>
+                        <button
+                            onClick={() => setShowLeaderboard(true)}
+                            className="p-2 hover:bg-blue-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            title={t('ui.leaderboard')}
+                        >
+                            <Trophy className="w-5 h-5 text-yellow-400" />
+                        </button>
+                        <button
+                            onClick={handleLogout}
+                            className="p-2 hover:bg-red-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            title={t('btn.logout')}
+                        >
+                            <LogOut className="w-5 h-5 text-red-400" />
+                        </button>
                     </div>
-                    {/* 金币显示 */}
-                    <CoinBalance 
-                        initialCoins={coins}
-                        size="sm"
-                        onClick={() => setShowCoinHistory(true)}
-                    />
-                    <button
-                        onClick={handleToggleMute}
-                        className="p-2 sm:p-2 hover:bg-blue-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                        title={isMuted ? t('btn.soundOff') : t('btn.soundOn')}
-                    >
-                        {isMuted ? (
-                            <VolumeX className="w-5 h-5 text-gray-400" />
-                        ) : (
-                            <Volume2 className="w-5 h-5 text-green-400" />
-                        )}
-                    </button>
-                    <button
-                        onClick={handleToggleLanguage}
-                        className="p-2 hover:bg-blue-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                        title={language === 'cn' ? t('btn.switchToEnglish') : t('btn.switchToChinese')}
-                    >
-                        <Languages className="w-5 h-5 text-blue-400" />
-                        <span className="ml-1 text-xs hidden sm:inline">{language === 'cn' ? 'EN' : '\u4e2d'}</span>
-                    </button>
-                    <button
-                        onClick={() => setShowLeaderboard(true)}
-                        className="p-2 hover:bg-blue-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                        title={t('ui.leaderboard')}
-                    >
-                        <Trophy className="w-5 h-5 text-yellow-400" />
-                    </button>
-                    <button
-                        onClick={handleLogout}
-                        className="p-2 hover:bg-red-900/30 rounded transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                        title={t('btn.logout')}
-                    >
-                        <LogOut className="w-5 h-5 text-red-400" />
-                    </button>
                 </div>
             </div>
 
             {/* Main Content - 响应式适配 */}
             {view === 'home' && (
                 <div className="max-w-6xl mx-auto p-4 sm:p-8">
-                    {/* Open World Button - 移动端优化 */}
-                    {/* 开放世界按钮 */}
-                    <button
-                        onClick={handleEnterWorld}
-                        className="relative w-full mb-4 sm:mb-8 p-4 sm:p-6 bg-gradient-to-r from-yellow-600 to-orange-600 hover:from-yellow-500 hover:to-orange-500 rounded-xl border-2 sm:border-4 border-yellow-400 transition-all active:scale-95 sm:hover:scale-105 group min-h-[80px]"
-                    >
-                        <div className="flex items-center justify-center gap-2 sm:gap-4">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-yellow-100/30 bg-white/10 text-white sm:h-14 sm:w-14">
-                                <Globe2 className="h-5 w-5 sm:h-7 sm:w-7" />
+                    {/* 两个 3D 世界入口并排：开放世界 / 古墓剧本杀 */}
+                    <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-2">
+                        {/* 开放世界按钮 */}
+                        <button
+                            onClick={handleEnterWorld}
+                            className="relative w-full p-4 sm:p-6 bg-gradient-to-r from-yellow-600 to-orange-600 hover:from-yellow-500 hover:to-orange-500 rounded-xl border-2 sm:border-4 border-yellow-400 transition-all active:scale-95 sm:hover:scale-105 group min-h-[80px]"
+                        >
+                            <div className="flex items-center justify-center gap-2 sm:gap-4">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-yellow-100/30 bg-white/10 text-white sm:h-14 sm:w-14">
+                                    <Globe2 className="h-5 w-5 sm:h-7 sm:w-7" />
+                                </span>
+                                <div className="text-left">
+                                    <h2 className="text-xl sm:text-3xl font-pixel text-white">{t('btn.openWorld')}</h2>
+                                    <p className="text-yellow-100 text-xs sm:text-sm mt-1">{t('btn.openWorld.desc')}</p>
+                                </div>
+                            </div>
+                        </button>
+
+                        {/* 古墓剧本杀入口 · 3D 沉浸推理 */}
+                        <button
+                            data-testid="tomb-hero-button"
+                            onClick={handleEnterTomb}
+                            className="relative w-full p-4 sm:p-6 bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-600 hover:to-purple-700 rounded-xl border-2 sm:border-4 border-indigo-400 transition-all active:scale-95 sm:hover:scale-105 group min-h-[80px]"
+                        >
+                            <div className="flex items-center justify-center gap-2 sm:gap-4">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-indigo-100/30 bg-white/10 text-white sm:h-14 sm:w-14">
+                                    <Skull className="h-5 w-5 sm:h-7 sm:w-7" />
+                                </span>
+                                <div className="text-left">
+                                    <h2 className="text-xl sm:text-3xl font-pixel text-white">{t('btn.tombMurder')}</h2>
+                                    <p className="text-indigo-100 text-xs sm:text-sm mt-1">{t('btn.tombMurder.desc')}</p>
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+
+                    {/* 古墓剧本杀横幅入口 · 与「恐龙大世界 / 3D编程迷宫」横幅同款布局 */}
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-400/30 bg-indigo-950/40 p-4 sm:p-5 sm:mb-8">
+                        <div className="flex min-w-0 items-center gap-4">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-300/30 bg-indigo-500/15 text-indigo-200">
+                                <Skull className="h-5 w-5" />
                             </span>
-                            <div className="text-left">
-                                <h2 className="text-xl sm:text-3xl font-pixel text-white">{t('btn.openWorld')}</h2>
-                                <p className="text-yellow-100 text-xs sm:text-sm mt-1">{t('btn.openWorld.desc')}</p>
+                            <div className="min-w-0">
+                                <h3 className="text-base font-bold text-white sm:text-lg">{t('btn.tombMurder')}</h3>
+                                <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+                                    {language === 'cn'
+                                        ? '3D 沉浸推理：6 人身份局（好人 / 伪人），盘问关键词分辨真伪，破解 Python 机关，限时逃出古墓石门。'
+                                        : '3D immersive deduction: a 6-player identity game, interrogate keywords, crack Python traps, and escape the tomb gate in time.'}
+                                </p>
                             </div>
                         </div>
-                    </button>
+                        <button
+                            data-testid="tomb-banner-button"
+                            onClick={handleEnterTomb}
+                            className="flex shrink-0 items-center gap-2 rounded-full border border-indigo-300/40 bg-indigo-500/15 px-4 py-2 text-sm font-medium text-indigo-100 transition-colors hover:bg-indigo-500/30 active:scale-95"
+                        >
+                            <Skull className="h-4 w-4" />
+                            {language === 'cn' ? '进入古墓' : 'Enter Tomb'}
+                        </button>
+                    </div>
 
                     {/* 🦖 恐龙大世界 - 3D 开放世界探索游戏入口 */}
                     <div className="relative mb-4 sm:mb-8 overflow-hidden rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-[#0d1a10] via-[#10241a] to-[#0a0e27] p-5 sm:p-6 shadow-[0_18px_50px_rgba(8,15,30,0.4)]">

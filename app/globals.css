@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Tailwind 的自动内容检测会钻进二进制与构建产物里：pyodide 运行时那个
+   2.4MB 的 python_stdlib.zip、public 下压缩过的打字 SPA 脚本、.next 缓存，
+   都会从里面捞出 `[d:3!]` 这种非法 class，生成坏掉的 CSS 让 PostCSS
+   直接解析失败（页面整片 500）。这里明确只让 Tailwind 扫源码目录。 */
+@source not "../public";
+@source not "../scripts";
+@source not "../backend";
+@source not "../release";
+@source not "../deploy";
+@source not "../art";
+@source not "../.next";
+
 @theme {
   --font-pixel: var(--font-pixel);
 
@@ -141,6 +153,18 @@
     filter:
       drop-shadow(0 16px 28px rgba(2, 6, 23, 0.28))
       drop-shadow(0 4px 10px rgba(2, 6, 23, 0.14));
+  }
+
+  /* 古墓剧本杀的触屏摇杆：按输入方式判定，而不是只看屏幕宽度，
+     这样平板 / 折叠屏在横屏时同样能拿到虚拟摇杆。 */
+  .tomb-touch-controls {
+    display: none;
+  }
+
+  @media (pointer: coarse), (hover: none), (max-width: 640px) {
+    .tomb-touch-controls {
+      display: flex;
+    }
   }
 }
 
